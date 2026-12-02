@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>流体力学 · 知识图谱（第1–2章）</title>
+<style>
+  :root{
+    --bg:#f4f7fb; --card:#ffffff; --ink:#1b2735; --muted:#6b7c90; --line:#e3e9f0;
+    --accent:#2f6fb3; --shadow:0 1px 2px rgba(20,40,70,.06),0 8px 24px rgba(20,40,70,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{font-family:"Microsoft YaHei","PingFang SC","Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);overflow:hidden}
+  #app{height:100vh;width:100%;max-width:100vw;display:grid;grid-template-rows:auto auto 1fr;grid-template-columns:minmax(0,1fr);overflow:hidden}
+
+  header{display:flex;align-items:center;gap:16px;padding:10px 18px;background:var(--card);border-bottom:1px solid var(--line);z-index:5}
+  .brand{display:flex;align-items:baseline;gap:10px;white-space:nowrap}
+  .brand .mark{width:10px;height:22px;border-radius:3px;background:linear-gradient(180deg,#2f6fb3,#5aa0d8);display:inline-block;transform:translateY(3px)}
+  .brand h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.5px}
+  .brand .sub{font-size:12px;color:var(--muted)}
+  .grow{flex:1}
+  .tools{display:flex;align-items:center;gap:8px}
+  .search{position:relative}
+  .search input{width:260px;padding:7px 10px 7px 30px;border:1px solid var(--line);border-radius:8px;background:#f8fafc;font-size:13px;outline:none;transition:.15s}
+  .search input:focus{background:#fff;border-color:#b9cfe8;box-shadow:0 0 0 3px rgba(47,111,179,.10)}
+  .search .ico{position:absolute;left:9px;top:7px;color:#9aabbf;font-size:13px}
+  .search .cnt{position:absolute;right:8px;top:8px;font-size:11px;color:#9aabbf}
+  button{font-family:inherit;font-size:13px;color:#3b4b5e;background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;transition:.15s}
+  button:hover{border-color:#b9cfe8;color:var(--accent);background:#f6faff}
+  button.on{background:#eaf3fd;border-color:#a9c9ea;color:var(--accent)}
+
+  toolbar{display:flex;align-items:center;gap:14px;padding:7px 18px;background:#fbfdff;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted);flex-wrap:wrap}
+  .group{display:flex;align-items:center;gap:6px}
+  .group .lbl{color:#8b9aad}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;border:1px solid var(--line);background:#fff;cursor:pointer;color:#41556b;font-size:12px;user-select:none;white-space:nowrap;flex:0 0 auto}
+  .chip .sw{width:8px;height:8px;border-radius:50%}
+  .chip.off{opacity:.38;text-decoration:line-through}
+  .chip.on{background:#22364b;border-color:#22364b;color:#fff}
+  .chip.on .sw{box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+  .hint{color:#a3b1c2}
+
+  #body{display:grid;grid-template-columns:248px 1fr 336px;min-height:0}
+  aside{background:var(--card);border-right:1px solid var(--line);overflow:auto;padding:8px 6px 24px}
+  aside .ttl{font-size:11px;letter-spacing:1.5px;color:#9aabbf;padding:8px 12px 4px}
+  .tree details{margin:0}
+  .tree summary{list-style:none;cursor:pointer;padding:6px 10px;border-radius:7px;font-size:13px;font-weight:700;color:#24384f;display:flex;align-items:center;gap:6px}
+  .tree summary::-webkit-details-marker{display:none}
+  .tree summary:hover{background:#f3f7fc}
+  .tree summary .arw{font-size:9px;color:#9aabbf;transition:.15s;display:inline-block}
+  .tree details[open] summary .arw{transform:rotate(90deg)}
+  .sec-row{padding:5px 10px 5px 26px;font-size:12.5px;color:#45607e;border-radius:6px;cursor:pointer}
+  .sec-row:hover{background:#f3f7fc}
+  .leaf{padding:4px 10px 4px 42px;font-size:12.5px;color:#55677d;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:6px}
+  .leaf:hover{background:#f3f7fc;color:var(--accent)}
+  .leaf .d{width:6px;height:6px;border-radius:50%;flex:none}
+  .leaf.active{background:#eaf3fd;color:var(--accent)}
+
+  main{position:relative;overflow:hidden;background:
+      radial-gradient(circle at 20% 20%, rgba(47,111,179,.045), transparent 45%),
+      radial-gradient(circle at 85% 80%, rgba(107,82,168,.045), transparent 45%),
+      var(--bg)}
+  #cv{display:block;width:100%;height:100%;cursor:grab}
+  #cv.dragging{cursor:grabbing}
+  #tip{position:absolute;pointer-events:none;background:rgba(24,36,50,.94);color:#fff;padding:7px 10px;border-radius:8px;font-size:12px;line-height:1.5;max-width:280px;opacity:0;transform:translate(12px,-50%);transition:opacity .12s;z-index:3;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+  #tip .k{color:#9fd0ff;font-size:11px}
+
+  section#detail{background:var(--card);border-left:1px solid var(--line);overflow:auto;padding:16px 16px 40px}
+  .d-badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;padding:2px 9px;border-radius:20px;color:#fff;letter-spacing:.5px}
+  .d-title{font-size:19px;font-weight:700;margin:10px 0 2px;line-height:1.35}
+  .d-path{font-size:12px;color:var(--muted);margin-bottom:10px}
+  .d-desc{font-size:13.5px;line-height:1.85;color:#2c3a49}
+  .d-block{margin-top:14px}
+  .d-block h4{font-size:11px;letter-spacing:1.4px;color:#93a3b6;margin:0 0 7px;font-weight:600}
+  .d-block ul{margin:0;padding-left:18px}
+  .d-block li{font-size:13px;line-height:1.8;color:#37475a;margin-bottom:2px}
+  .formula{background:#f7f9fc;border:1px solid #e6edf5;border-left:3px solid var(--accent);border-radius:6px;padding:10px 12px;font-family:"Cambria Math",Georgia,"Times New Roman",serif;font-size:14.5px;color:#213547;line-height:1.7}
+  .pitfall{background:#fff8f2;border:1px solid #f6dfc9;border-radius:8px;padding:10px 12px;font-size:12.8px;line-height:1.8;color:#7a4a1f}
+  .pitfall b{color:#b4621f}
+  .rels{display:flex;flex-wrap:wrap;gap:6px}
+  .rel{cursor:pointer;font-size:12px;padding:4px 9px;border-radius:20px;background:#f4f7fb;border:1px solid #e6edf5;color:#3b5069}
+  .rel:hover{background:#eaf3fd;border-color:#b9d3ee;color:var(--accent)}
+  .rel .rk{color:#9aabbf;font-size:11px;margin-right:3px}
+  .hintbox{font-size:12.5px;line-height:1.9;color:#5a6b80;background:#f8fafc;border:1px dashed #dbe4ee;border-radius:10px;padding:12px 14px}
+  .legend-row{display:flex;align-items:center;gap:8px;font-size:12px;color:#48596d;padding:3px 0}
+  .legend-row .sw{width:10px;height:10px;border-radius:50%}
+  .stats{display:flex;gap:14px;margin:10px 0 2px}
+  .stats div{font-size:12px;color:var(--muted)}
+  .stats b{display:block;font-size:19px;color:#22374d;font-weight:700}
+
+  @media (max-width:1200px){ #body{grid-template-columns:0 1fr 300px} aside{display:none} }
+  @media (max-width:900px){ #body{grid-template-columns:1fr} section#detail{display:none} .search input{width:150px} }
+
+/* ---------- 移动端 ---------- */
+#mbar{display:none}
+@media (max-width:900px){
+  header{padding:8px 10px 6px;gap:6px 8px;flex-wrap:wrap}
+  header .brand{flex:1 1 auto}
+  header .brand h1{font-size:15px;white-space:nowrap}
+  header .brand .sub{display:none}
+  header .brand .mark{width:6px;height:18px}
+  header .grow{display:none}
+  .tools{flex:1 1 100%;order:3;gap:6px;flex-wrap:nowrap}
+  .search{flex:1 1 auto;min-width:0;padding-left:8px}
+  .search .ico{display:none}
+  .search input{width:100%;font-size:14px;padding:7px 2px}
+  .tools button{padding:6px 9px;font-size:12px;white-space:nowrap}
+  #btnPng{display:none}
+  #chapChips .chip[data-cid="all"]{display:none}
+  toolbar{padding:6px 8px;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:6px}
+  toolbar::-webkit-scrollbar{height:0}
+  toolbar .hint{display:none}
+  toolbar .lbl{display:none}
+  .chip{font-size:11.5px;padding:4px 8px}
+  #body{grid-template-columns:minmax(0,1fr);grid-template-rows:1fr;padding-bottom:54px;min-width:0}
+  main#stage{min-width:0;min-height:0}
+  toolbar{min-width:0;max-width:100%}
+  section#detail{left:0;right:0;width:auto;max-width:100vw}
+  aside{display:block!important;position:fixed;top:0;bottom:0;left:0;width:80vw;max-width:330px;z-index:40;
+        background:#fff;padding-top:14px;transform:translateX(-102%);transition:transform .22s ease;
+        box-shadow:6px 0 24px rgba(16,32,56,.18)}
+  aside.open{transform:none}
+  section#detail{display:block!important;position:fixed;left:0;right:0;bottom:0;height:64vh;z-index:35;
+        border-left:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;
+        box-shadow:0 -8px 26px rgba(16,32,56,.16);transform:translateY(102%);transition:transform .22s ease;
+        padding-bottom:16px}
+  section#detail.open{transform:none}
+  #mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:36;gap:8px;padding:8px 12px;max-width:100vw;
+        background:rgba(255,255,255,.95);border-top:1px solid var(--line)}
+  #mbar button{flex:1;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:9px;
+        padding:9px 4px;font-size:13px;font-family:inherit;cursor:pointer}
+  #mbar button.on{background:#22364b;color:#fff;border-color:#22364b}
+  #tip{display:none!important}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand"><span class="mark"></span><h1>流体力学 · 知识图谱</h1><span class="sub" id="sub"></span></div>
+    <div class="grow"></div>
+    <div class="tools">
+      <div class="search"><span class="ico">⌕</span><input id="q" placeholder="搜索知识点，如：粘性、等压面、压力体"><span class="cnt" id="qcnt"></span></div>
+      <button id="btnReset">重置视图</button>
+      <button id="btnPng">导出图片</button>
+    </div>
+  </header>
+  <toolbar>
+    <div class="group" id="chapChips"><span class="lbl">章节</span></div>
+    <div class="group" id="kindChips"><span class="lbl">关系</span></div>
+    <div class="group"><span class="hint">拖动画布平移 · 滚轮缩放 · 点击节点看要点</span></div>
+  </toolbar>
+  <div id="body">
+    <aside>
+      <div class="ttl">目录</div>
+      <div class="tree" id="tree"></div>
+    </aside>
+    <main id="stage">
+      <canvas id="cv"></canvas>
+      <div id="tip"></div>
+    </main>
+    <section id="detail"></section>
+  </div>
+</div>
+
+<script>
+window.addEventListener('error', e=>{
+  const d=document.createElement('div');
+  d.style.cssText='position:fixed;left:10px;bottom:10px;z-index:99;background:#c0392b;color:#fff;padding:10px 14px;border-radius:8px;font:12px/1.6 monospace;max-width:70vw;white-space:pre-wrap';
+  d.textContent='JS ERROR: '+e.message+' @line '+e.lineno+':'+e.colno;
+  document.body.appendChild(d);
+});
+</script>
+<script>
+const DATA = {"meta":{"course":"流体力学","subtitle":"第 1–7 章 · 全本","source":"流体力学讲义-11.30.docx","chapters":7,"built":"2026-12-02"},"nodes":[{"id":"ch1","name":"第1章 绪论","type":"chapter","desc":"建立流体的概念、连续介质假设与物性基础，是全书的公理层。主线：什么是流体 → 如何描述流体 → 流体有哪些物性 → 粘性 → 受力分析。","points":["12 节约 7 个知识点群","本章难点：连续介质假设、牛顿内摩擦定律应用、压缩性与膨胀性计算"]},{"id":"sec1-1","name":"§1.1 对流体运动的认识","type":"section","chap":"ch1","desc":"用高尔夫球、汽车、机翼三个工程案例引出流体力学的核心问题：阻力与升力从哪里来。"},{"id":"sec1-2","name":"§1.2 流体力学发展简史","type":"section","chap":"ch1","desc":"四个发展阶段，以及奠定学科的关键人物与实验。"},{"id":"sec1-3","name":"§1.3 流体力学的研究方法","type":"section","chap":"ch1","desc":"理论分析、实验研究、数值模拟三条路径及其相互关系。"},{"id":"sec1-4","name":"§1.4 连续介质假设","type":"section","chap":"ch1","desc":"流体的定义、流体质点与连续介质模型——全课程的第一块基石。"},{"id":"sec1-5","name":"§1.5 流体的主要物理性质","type":"section","chap":"ch1","desc":"密度、重度、比体积、相对密度、压缩性、膨胀性、完全气体状态方程、表面张力。"},{"id":"sec1-6","name":"§1.6 流体的粘性","type":"section","chap":"ch1","desc":"牛顿平板实验 → 牛顿内摩擦定律 → 动力粘度与运动粘度 → 牛顿流体与理想流体。"},{"id":"sec1-7","name":"§1.7 作用在流体上的力","type":"section","chap":"ch1","desc":"质量力（长程力）与表面力（短程力）的分类与表示，为动力学方程做准备。"},{"id":"golf","name":"高尔夫球凹坑","type":"phenomenon","sec":"sec1-1","desc":"早期认为表面光滑阻力小，实际表面有划痕的旧球飞得更远；边界层理论建立后才解释：凹坑扰动边界层、推迟分离，减小压差阻力。","points":["同样大小与重量，飞行距离约为光滑球的 5 倍","说明阻力不只来自摩擦，压差阻力往往主导","是边界层理论与转捩概念的经典工程例证"]},{"id":"car","name":"汽车尾流与阻力","type":"phenomenon","sec":"sec1-1","desc":"汽车阻力主要取决于后部形成的尾流，而非前部对空气的撞击；80 余年间阻力系数不断下降。","points":["厢型 0.8 → 甲壳虫 0.6 → 船型 0.45 → 鱼型 0.3 → 楔形 0.2 → 未来型 0.137","尾部形状决定尾流强弱与压差阻力","现代汽车外形设计中流体力学性能已占主导"]},{"id":"wing","name":"机翼升力与环流","type":"phenomenon","sec":"sec1-1","desc":"直观认为升力来自下方气流撞击；环流理论表明，机翼形状使其产生环流，上部流速加快形成吸力，下部减速形成压力。","points":["马格努斯效应：旋转球体带动环流使足球拐弯（香蕉球）","测量与计算表明上部吸力的贡献比下部压力更大","把“升力=下方托举”的直觉彻底推翻"]},{"id":"history","name":"发展四阶段","type":"concept","sec":"sec1-2","desc":"萌芽（16 世纪前）→ 成为独立学科基础（16 世纪—18 世纪中）→ 欧拉（理论）与伯努利（实验）两个方向（18 世纪中—19 世纪末）→ 飞跃发展与交叉学科（19 世纪末以来）。","points":["阿基米德《论浮体》奠定流体静力学基础","1686 牛顿内摩擦定律、1738 伯努利方程、1775 欧拉运动微分方程","1823/1845 纳维与斯托克斯提出 N–S 方程","1883 雷诺实验、1903 普朗特边界层、1933 尼古拉兹实验"]},{"id":"theory","name":"理论分析","type":"method","sec":"sec1-3","desc":"依据质量、动量、能量守恒等普遍规律，建立力学模型并用数学分析求解，解释已知现象、预测可能结果。","points":["步骤：抓主要矛盾 → 建力学模型 → 数学求解","常用模型：连续介质、牛顿流体、不可压缩流体、理想流体、平面流动"]},{"id":"expt","name":"实验研究","type":"method","sec":"sec1-3","desc":"在相似理论指导下建立模拟实验系统，用测量技术获取流动参数。能反映真实流动、发现新现象、检验理论，但普适性较差、成本高。","points":["测量技术：热线/激光测速、粒子图像与迹线测速、高速摄影、全息照相","实验方案的设计依赖相似理论（第 6 章）"]},{"id":"cfd","name":"数值模拟","type":"method","sec":"sec1-3","desc":"对流体力学数学方程作简化与数值离散，编程求解，可算理论无法求解的问题，比实验省时省钱；但属近似解。","points":["常用方法：有限差分、有限元、有限体积、边界元、谱分析","适用范围受数学模型正确性与计算机性能限制"]},{"id":"model","name":"力学模型","type":"concept","sec":"sec1-3","desc":"针对实际流体力学问题，分析并抓住主要矛盾后建立的、反映问题本质的理想化对象。","points":["五大常用模型：连续介质、牛顿流体、不可压缩流体、理想流体、平面流动","模型选择决定后续方程的形式与适用边界"]},{"id":"fluid","name":"流体的定义与易流动性","type":"concept","sec":"sec1-4","desc":"从力学角度：在任何微小剪切力的持续作用下，能够连续不断变形的物质；这种性质称为易流动性。","points":["液体与气体都具有易流动性，气体更易变形且可压缩","液体通常存在自由表面，固体与气体没有"]},{"id":"particle","name":"流体质点","type":"concept","sec":"sec1-4","desc":"含有大量分子、并能保持宏观力学特性的一个微小体积——宏观上足够小、微观上足够大。","points":["研究对象是大量分子运动的统计平均特性，而非个别分子","数学描述：ΔV→0 时流体微团趋于点 A，即为流体质点","密度 ρ = lim(ΔM/ΔV)，是统计平均量"]},{"id":"continuum","name":"连续介质假设","type":"law","sec":"sec1-4","desc":"把流体看成由连续分布的流体质点组成的连续介质，宏观物理量可表示为空间坐标与时间的连续函数。欧拉 1755 年提出，是流体力学基本假设之一。","points":["使连续函数、微积分等数学工具可用于研究流体平衡与运动","前提：分子间距远小于所关心的特征尺度"]},{"id":"limit","name":"连续介质假设的适用界限","type":"concept","sec":"sec1-4","desc":"假设对一般工程问题都适用，但对分子间距与物体尺度可比的稀薄气体、以及厚度与分子平均自由程相当的激波层，不能作为连续介质处理。","pitfall":"常见误区：把连续介质假设当成普遍成立。航天器高空稀薄气体、激波层内必须改用分子动理论。"},{"id":"element","name":"流体质元 / 体元 / 面元","type":"concept","sec":"sec1-4","desc":"由大量流体质点集合而成、线性尺度为微分量级的研究单元；体元是边长 dx、dy、dz 的正六面体，面元是边长 dx、dy 的矩形。","points":["用于研究流体微团的变形与旋转运动","体积元 dτ 与面积元 dA 是后续推导控制方程的基本构件"]},{"id":"rho","name":"密度 ρ","type":"quantity","sec":"sec1-5","desc":"单位体积流体所具有的质量。","formula":"ρ = M / V   （kg/m³）","points":["均质流体 ρ = M/V；非均质取极限","与温度、压强有关，气体尤甚"]},{"id":"gamma","name":"重度 γ","type":"quantity","sec":"sec1-5","desc":"重量密度，工程用语：单位体积流体的重量。","formula":"γ = ρ g   （N/m³），g = 9.81 m/s²","points":["不指明温度时，水取 γ ≈ 9810 N/m³","静力学基本方程中常用 γ 代替 ρg"]},{"id":"specvol","name":"比体积 v","type":"quantity","sec":"sec1-5","desc":"流体密度的倒数，即单位质量流体所占的体积，常作状态参数使用。","formula":"v = 1/ρ   （m³/kg）","points":["水 ≈ 0.001 m³/kg，水银 ≈ 7.35×10⁻⁵ m³/kg","与密度互不独立，二者描述同一疏密程度"]},{"id":"relden","name":"相对密度 d","type":"quantity","sec":"sec1-5","desc":"某液体的密度与 4 ℃ 蒸馏水密度之比。","formula":"d = ρ / ρ_w","points":["水为 1，水银为 13.6","无量纲量"]},{"id":"kappa","name":"压缩性与体积模量","type":"concept","sec":"sec1-5","desc":"温度不变时，流体体积随压强增大而缩小的性质；用体积压缩率 κ 度量，其倒数 K=1/κ 为体积模量。","formula":"κ = −(1/V)(dV/dp) = (1/ρ)(dρ/dp)，K = 1/κ","points":["加负号保证 κ 为正；κ 越大越易压缩，K 越大越难压缩","液体的压缩性很小，通常可忽略"],"pitfall":"难点：κ 定义式中的负号来自“压强增大、体积减小”，漏掉负号会得到负的压缩率。"},{"id":"alphaV","name":"膨胀性","type":"concept","sec":"sec1-5","desc":"压强不变时，流体体积随温度升高而增大的性质，用体膨胀系数 α_V 表示。","formula":"α_V = (1/V)(dV/dT)","points":["水的 κ 与 α_V 都很小，工程中通常不予考虑","气体膨胀性显著，需要状态方程描述"]},{"id":"incomp","name":"不可压缩流体","type":"concept","sec":"sec1-5","desc":"把体积压缩率与体膨胀系数视为零的流体模型；其密度、比体积、相对密度均为常数。","points":["液体通常按不可压缩处理","空气在流速低于 70 m/s 时密度相对变化小于 2%，也可近似不可压缩"],"pitfall":"例外：水中爆炸、管道水击必须考虑水的压缩性。"},{"id":"gasEq","name":"完全气体状态方程","type":"law","sec":"sec1-5","desc":"同时考虑压强与温度对气体密度的影响，是气体可压缩性的定量描述。","formula":"p = ρ R T / M   （R = 8.314 J/(mol·K)）","points":["空气 M = 0.029 kg/mol；1 atm、p = 101325 Pa 时 ρ ≈ 1.2 kg/m³","由实验得空气密度与温度 t(℃) 的拟合关系"]},{"id":"sigma","name":"表面张力 σ","type":"concept","sec":"sec1-5","desc":"液体表面分子受周围分子作用不平衡，宏观上表现为表面张紧、有自动缩小的趋势；σ 为单位长度分界线两侧的相互拉力。","formula":"f = σ l","points":["表面张力系数 σ 与温度和界面两相物质性质有关","界面是两相接触的约几个分子厚度的过渡区，一相为气体时称表面"]},{"id":"capillary","name":"毛细管现象","type":"phenomenon","sec":"sec1-5","desc":"内径较小的玻璃管插入液体后，管内液面升高或降低，由表面张力引起。","points":["测压计读数时须考虑毛细影响","浸润性决定液面上升还是下降"]},{"id":"visc","name":"粘性","type":"concept","sec":"sec1-6","desc":"流体抵抗剪切变形的一种属性，表现为运动时内部流层之间产生切应力（内摩擦力）。","points":["静止或层间无相对运动时，内摩擦力为零","液体粘性主要来自分子内聚力，气体主要来自分子动量交换"],"pitfall":"常见误解：把粘性当成“静止时也有摩擦力”。粘性只在有速度梯度（相对运动）时表现。"},{"id":"plateExp","name":"牛顿平板实验","type":"experiment","sec":"sec1-6","desc":"两平行平板间距 h，下板固定，上板在力 F 作用下以匀速 U 沿 x 方向运动；h、U 较小时，板间速度沿 y 方向呈线性分布。","points":["速度梯度 du/dy = U/h","流体与板面有附着力：贴板薄层速度与板相同（无滑移）","各流层速度不同→层间产生内摩擦力"]},{"id":"newtonLaw","name":"牛顿内摩擦定律","type":"law","sec":"sec1-6","desc":"流体层间的内摩擦力与垂直于流动方向的速度梯度成正比、与接触面积成正比，且与压强无关。","formula":"F = μ A du/dy ，  τ = μ du/dy","points":["是牛顿流体的本构关系","du/dy 的物理意义：速度沿法向的变化率；方向判断是应用难点"],"pitfall":"难点：速度梯度 du/dy 的方向与切应力方向要对应判断，画错方向会导致摩擦力方向反号。"},{"id":"mu","name":"动力粘度 μ","type":"quantity","sec":"sec1-6","desc":"面积各为 1 m²、相距 1 m 的两层流体以 1 m/s 相对运动时产生的内摩擦力；表征粘性的内摩擦系数。","formula":"μ = τ / (du/dy)   （Pa·s）"},{"id":"nu","name":"运动粘度 ν","type":"quantity","sec":"sec1-6","desc":"工程计算常用，等于动力粘度与密度之比。","formula":"ν = μ / ρ   （m²/s）","points":["μ 具有动力学量纲，ν 具有运动学量纲——名称由此而来"]},{"id":"newtonian","name":"牛顿流体与非牛顿流体","type":"concept","sec":"sec1-6","desc":"符合牛顿内摩擦定律的为牛顿流体（空气、水、汽油、酒精）；否则为非牛顿流体（牙膏、油漆、纸浆）。","formula":"幂律：τ = K (du/dy)^n ，表观粘度 μ_a = τ/(du/dy)","points":["牛顿流体的粘度只与分子结构和温度有关，与切应力、切变速率无关"]},{"id":"idealFluid","name":"理想流体","type":"concept","sec":"sec1-6","desc":"不考虑粘性的假想流体，用于简化问题；水和空气粘性不大时，按理想流体处理可得到较满意结果。","pitfall":"易混：理想流体 ≠ 牛顿流体。理想流体粘性为零；牛顿流体粘性为常数（μ 与切变率无关）。"},{"id":"tempVisc","name":"温度对粘度的影响","type":"concept","sec":"sec1-6","desc":"常见液体的粘度随温度升高而减小；常见气体的粘度随温度升高而增大。","points":["机理不同：液体靠内聚力，温度升高内聚力减弱；气体靠分子动量交换，温度升高交换加剧"]},{"id":"ex21","name":"例：同心缝隙回转","type":"example","sec":"sec1-6","desc":"直径 d 的轴在长 L 的轴承内以角速度 ω 转动，带动同心缝隙（δ≪d）中液体作回转运动；速度近似直线分布，求轴克服摩擦的功率。","points":["轴表面速度 U = ωd/2，速度梯度为 U/δ","τ = μU/δ → 摩擦力 F = τA → 功率 P = FU","是牛顿内摩擦定律的典型工程应用"]},{"id":"massForce","name":"质量力（长程力）","type":"concept","sec":"sec1-7","desc":"能穿越空间作用到所有流体元上的力，如重力、惯性力、电磁力；与流体元体积（质量）成正比，故又称体积力/质量力。","points":["强度只取决于流体元的局部性质（密度、加速度等）","常以单位质量力表示"]},{"id":"surfForce","name":"表面力（短程力）","type":"concept","sec":"sec1-7","desc":"相邻两层流体元通过分子作用产生的力，如压力、内聚力与动量交换产生的粘性切应力；大小方向取决于作用面的面积与方位。","points":["常用单位面积上的表面应力表示","大气压力、水压、摩擦力都属于表面力"]},{"id":"unitMass","name":"单位质量力 f","type":"quantity","sec":"sec1-7","desc":"作用在流体上的质量力与质量之比，分量为 f_x、f_y、f_z。","formula":"f = F/m","points":["仅重力、z 轴铅直向上时：f = (0, 0, −g)"]},{"id":"ch2","name":"第2章 流体静力学","type":"chapter","desc":"研究平衡（静止）流体的压强分布及对壁面的作用力。主线：静压强特性 → 欧拉平衡微分方程 → 静力学基本方程 → 压强表示与测量 → 壁面总压力。","points":["本章难点：欧拉平衡微分方程推导、等压面性质、压力中心位置、曲面总压力与压力体"]},{"id":"sec2-1","name":"§2.1 流体静压强及其特性","type":"section","chap":"ch2","desc":"静压强的定义与两个基本特性。"},{"id":"sec2-2","name":"§2.2 流体平衡微分方程","type":"section","chap":"ch2","desc":"欧拉平衡微分方程、压强差公式、质量力势函数与等压面。"},{"id":"sec2-3","name":"§2.3 流体静力学基本方程","type":"section","chap":"ch2","desc":"重力场中压强分布、物理意义与几何意义、静压强分布图。"},{"id":"sec2-4","name":"§2.4 绝对压强、计示压强和测压计","type":"section","chap":"ch2","desc":"三种压强基准、单位换算与液柱式测压计。"},{"id":"sec2-5","name":"§2.5 平衡液体对壁面的作用力","type":"section","chap":"ch2","desc":"平面与曲面上的总压力、压力中心、压力体。"},{"id":"pstatic","name":"流体静压强","type":"concept","sec":"sec2-1","desc":"流体处于平衡状态时的压强，用 p 表示，单位 Pa；平衡流体中没有切应力，表面力只有法向压力。","points":["静压强只是该点坐标的函数 p = p(x, y, z)","单位 1 Pa = 1 N/m²"]},{"id":"pprop","name":"静压强两特性","type":"law","sec":"sec2-1","desc":"特性一：方向与作用面垂直，并指向作用面的内法线方向；特性二：同一点处各方向静压强大小相等，与作用面方位无关。","points":["特性一是方向性，特性二是各向等值性","两特性共同说明静压强是标量、只是位置的函数"],"pitfall":"易混：静压强是标量，但作用在面上形成的是有方向的压力；特性二不是“压强有方向”。"},{"id":"euler","name":"欧拉平衡微分方程","type":"law","sec":"sec2-2","desc":"在平衡流体中取微元六面体，表面力按泰勒级数展开取一阶小量、加上质量力，令合力为零得到；1755 年欧拉提出。","formula":"∂p/∂x = ρ f_x ， ∂p/∂y = ρ f_y ， ∂p/∂z = ρ f_z   （∇p = ρ f）","points":["物理意义：单位质量流体所受质量力与表面力在三个方向分量代数和为零","适用条件：理想流体与实际流体、绝对与相对静止、可压缩与不可压缩流体"]},{"id":"dp","name":"压强差公式","type":"law","sec":"sec2-2","desc":"欧拉平衡微分方程的综合表达式：平衡流体中相邻两点的压差只取决于质量力。","formula":"dp = ρ (f_x dx + f_y dy + f_z dz)","points":["积分即得静压强分布规律——第 2.3 节的出发点","压强差与路径无关（在重力场中）"]},{"id":"potential","name":"质量力势函数","type":"concept","sec":"sec2-2","desc":"对不可压缩流体，由平衡方程可证质量力矢量有势，存在势函数 U 使 f = −∇U。","formula":"dp = −ρ dU","points":["不可压缩流体只有在有势质量力作用下才能保持平衡","重力场中 U = gz"]},{"id":"isobar","name":"等压面","type":"concept","sec":"sec2-2","desc":"流体中压强相等的各点组成的面（平面或曲面）。","points":["性质 1：等压面也是等势面","性质 2：等压面与质量力垂直","性质 3：两种互不相混的液体平衡时，界面必是等压面"],"pitfall":"难点：等压面必与质量力垂直，是由 dp=0 与压强差公式推得，不能凭直觉。"},{"id":"hydroEq","name":"流体静力学基本方程","type":"law","sec":"sec2-3","desc":"重力作用下静止流体的压强分布规律：同一静止流体中各点的 z 与 p/γ 之和为常数。","formula":"z + p/γ = 常数 ，  p = p₀ + γh","points":["由压强差公式在 f = (0, 0, −g) 下积分得到","反映了位置高度与压强的函数关系"],"pitfall":"难点：方程只适用于同一种连续流体；跨越不同密度流体界面时要分段计算。"},{"id":"energy","name":"物理意义：势能守恒","type":"concept","sec":"sec2-3","desc":"z 与 p/γ 分别代表单位重量流体的位能与压能；静止流体中各点单位重量流体的总势能保持不变。"},{"id":"head","name":"几何意义：测压管水头","type":"concept","sec":"sec2-3","desc":"z 为位置水头，p/γ 为压力水头，二者之和为测压管水头；静止流体中各点测压管水头相等，测压管水头线为水平线。","points":["不透明密闭容器（储油罐、锅炉）可由测压管观测液面高度"]},{"id":"pformula","name":"静压强计算公式","type":"law","sec":"sec2-3","desc":"p₀ 为液面压强，h 为淹没深度；不可压缩流体的静压强分布规律。","formula":"p = p₀ + γh","points":["压强随深度线性增加","是平面、曲面总压力计算的出发点"]},{"id":"pascal","name":"帕斯卡定律","type":"law","sec":"sec2-3","desc":"作用在液体表面上的压强，按原来的大小由液体均匀地向各个方向传递。","points":["液面压强 p₀ 变化时，各点压强增加相同量","是液压传动、水压机的工作原理"]},{"id":"pdist","name":"静压强分布图","type":"concept","sec":"sec2-3","desc":"表示静压强沿作用面分布情况的几何图形：箭头方向垂直作用面（指向面内），箭头长度代表压强大小。","points":["用于快速判断总压力方向与压力中心位置"]},{"id":"pabs","name":"绝对压强","type":"concept","sec":"sec2-4","desc":"以完全真空为基准计量的压强。","points":["绝对压强恒为正"]},{"id":"pgauge","name":"计示压强（表压强）","type":"concept","sec":"sec2-4","desc":"以当地大气压为基准计量的压强，又称相对压强、表压强。","formula":"p_g = p_abs − p_a","points":["可正可负；工程测压仪表读数即为计示压强","读数只表示所测压强与大气压的差值"]},{"id":"pvac","name":"真空度","type":"concept","sec":"sec2-4","desc":"绝对压强小于当地大气压时，绝对压强与大气压之差。","formula":"p_v = p_a − p_abs = −p_g","points":["真空度越大，绝对压强越小","可用液柱高度表示：p_v = γh_v"]},{"id":"punit","name":"压强单位换算","type":"concept","sec":"sec2-4","desc":"工程上常用三类单位：应力单位、液柱高单位、大气压单位。","points":["1 Pa = 1 N/m²；1 kPa = 10³ Pa","1 标准大气压 atm = 101.325 kPa","1 工程大气压 at = 1.0×10⁵ Pa（讲义取用值）","1 mmHg ≈ 133.3 Pa；1 mH₂O ≈ 9.81 kPa"]},{"id":"manometer","name":"液柱式测压计","type":"method","sec":"sec2-4","desc":"利用液柱高度读数测量压强或压差，实验室常用：U 形测压管（测点压）、U 形差压计（测两点压差）、倾斜式微压计（把高度 h 放大为长度 L，提高微小压强测量精度）。","points":["工作液体常用酒精、水银","由静力学基本方程完成读数换算","倾斜式微压计放大倍数 L/h = 1/sinα"]},{"id":"planeforce","name":"平面总压力","type":"law","sec":"sec2-5","desc":"静止液体作用在任意形状平面上的总压力，等于形心处静压强与受压面积的乘积，方向垂直指向平面。","formula":"P = p_c A = γ h_c A","points":["h_c 为形心淹没深度","与平面倾角无关（倾角只影响形心深度）"]},{"id":"pcenter","name":"压力中心","type":"concept","sec":"sec2-5","desc":"总压力作用点 D；由合力矩定理确定，因压强随深度增大，压力中心总在形心之下。","formula":"y_D = y_C + I_C/(y_C A)","points":["I_C 为面积对形心轴的惯性矩","用到惯性矩平行移轴公式"],"pitfall":"难点：压力中心 ≠ 形心。只有水平面（等压面）上二者才重合。"},{"id":"rectplane","name":"矩形平面总压力","type":"concept","sec":"sec2-5","desc":"铅直矩形平面（宽 b、高 h、上边缘与液面平齐）是工程最常见情形，形心深度为 h/2。","formula":"P = γ b h²/2 ，  y_D = 2h/3","points":["压力中心在距液面 2h/3 处"]},{"id":"curvedforce","name":"曲面总压力","type":"method","sec":"sec2-5","desc":"二向曲面上的总压力分解为水平分力与垂直分力分别积分求解。","points":["水平分力 = 曲面在铅垂投影面上的总压力（过投影面压力中心）","垂直分力 = 压力体内液体的重量（过压力体重心）"]},{"id":"pbody","name":"压力体","type":"concept","sec":"sec2-5","desc":"受压曲面、过曲面周边边缘的铅垂面、自由液面（或其延长面）所围成的空间体积。","points":["垂直分力大小 = 压力体内液体重量，与压力体内是否充满液体无关","实压力体：方向向下（压力）","虚压力体：方向向上（浮力）"],"pitfall":"难点：压力体是纯数学体积，与是否有液体无关；虚实判断错误会导致浮力方向反号。"},{"id":"procedure","name":"曲面总压力计算程序","type":"method","sec":"sec2-5","desc":"七步法：分解 → 水平分力 → 压力体 → 垂直分力 → 合成 → 方向 → 作用点。","points":["① 将总压力分解为水平、垂直分力","② 计算水平分力 P_x","③ 确定压力体体积","④ 计算垂直分力 P_z，方向由实/虚压力体确定","⑤ 合成 P = √(P_x²+P_z²)","⑥ 方向 tanθ = P_z/P_x","⑦ 作用点：总压力作用线与曲面交点"]},{"id":"ex33","name":"例：正方形闸门总压力","type":"example","sec":"sec2-5","desc":"水池正方形闸门（边长 a=2 m）上的静水总压力计算，训练 P = γh_cA 与压力中心公式的联用。","points":["先求形心淹没深度 h_c","P = γ h_c A；压力中心 y_D = y_C + I_C/(y_C A)"]},{"id":"ch3","name":"第3章 流体运动学","type":"chapter","desc":"只研究流体运动的几何规律而不涉及力。主线：两种描述方法 → 流动分类与基本概念 → 质点导数 → 微团变形与旋转，为第 4 章动力学建立运动学基础。"},{"id":"sec3-1","name":"§3.1 流动的数学描述","type":"section","chap":"ch3","desc":"拉格朗日法与欧拉法、速度场、迹线与流线、脉线与内流外流分类。"},{"id":"sec3-2","name":"§3.2 流动的基本概念","type":"section","chap":"ch3","desc":"定常与不定常、流动维数、流量与平均流速、流管流束、缓变流与控制体。"},{"id":"sec3-3","name":"§3.3 质点导数","type":"section","chap":"ch3","desc":"随体导数的分解与加速度场的欧拉表示。"},{"id":"sec3-4","name":"§3.4 流体微团的变形与旋转","type":"section","chap":"ch3","desc":"亥姆霍兹速度分解、线变形、角变形、旋转与涡量判据。"},{"id":"c3-lagrange","name":"拉格朗日法","type":"method","sec":"sec3-1","desc":"以流体质点为对象，用初始时刻坐标 (a,b,c) 给质点编号，跟踪其矢径与各物理量随时间的历程，又称随体法。","points":["着眼于单个质点的运动史","拉格朗日坐标 (a,b,c) 标记不同质点","数学上归结为质点矢径的时间函数"],"formula":"r = r(a, b, c, t)","pitfall":"易混：拉氏法跟踪质点，欧氏法观察空间点，二者可互相转换。","chap":"ch3"},{"id":"c3-euler","name":"欧拉法","type":"method","sec":"sec3-1","desc":"以空间点为对象，把某瞬时占据该点的流体质点物理量记为该点的物理量，B = B(x,y,z,t)；是场的观点，可直接借用场论工具。","points":["欧拉坐标 (x,y,z) 标记空间点","物理量的空间分布称为场，如速度场","是流体力学最常用的描述方法"],"formula":"B = B(x, y, z, t)","pitfall":"式中的 x,y,z 是空间坐标而非质点编号，勿与拉格朗日坐标混用。","chap":"ch3"},{"id":"c3-field","name":"速度场","type":"concept","sec":"sec3-1","desc":"空间各点速度矢量随时间的分布 v(x,y,z,t)，是流场最基本的物理量场；三个分量 u、v、w 都是坐标与时间的函数，可用速度廓线描述线或面上的分布。","points":["v = u i + v j + w k","速度廓线给出线、面上的速度分布","压强场、密度场同为欧拉场"],"formula":"v = u i + v j + w k","pitfall":"「某点速度」指该瞬时占据该点的质点速度，不是固定质点的速度。","chap":"ch3"},{"id":"c3-traj","name":"迹线","type":"concept","sec":"sec3-1","desc":"对某一流体质点作标记，把它在不同时刻所在的位置连成的线；属拉格朗日法，是流场中真实存在的曲线，时间 t 为自变量，具有持续性。","points":["迹线是质点运动的真实轨迹","t 为自变量，给定初始位置可积分","由欧拉速度场积分也能得轨迹"],"formula":"dx/dt = u, dy/dt = v, dz/dt = w","pitfall":"不定常流中过同一空间点可以有多条迹线，定常流中才有唯一一条。","chap":"ch3"},{"id":"c3-streamline","name":"流线","type":"concept","sec":"sec3-1","desc":"流场中某瞬时的矢量线，线上任意一点的切线方向与该点的速度矢量方向一致；是假想曲线，t 为参数具有瞬时性，定常流中与迹线重合。","points":["流线是假想线，t 是参数不是自变量","流线一般不相交，驻点、奇点除外","定常流中流线与迹线重合"],"formula":"dx/u = dy/v = dz/w","pitfall":"流线具瞬时性，不定常流中不得用一条流线代表质点轨迹。","chap":"ch3"},{"id":"c3-streakline","name":"脉线与流体线","type":"concept","sec":"sec3-1","desc":"脉线是相继通过同一空间点的流体质点在同一瞬时的连线，用固定点连续注入染色剂或烟即得；流体线是某时刻标记的一串首尾相接质点的连线，又称时间线。","points":["定常流中脉线、流线、迹线三者重合","不定常流中三者互不重合","流体线上各质点沿各自迹线运动"],"pitfall":"脉线靠固定点连续释放示踪剂得到，与瞬时流线不是同一条线。","chap":"ch3"},{"id":"c3-ex-corner","name":"角域流","type":"example","sec":"sec3-1","desc":"速度场 u = kx、v = −ky 的定常流，流线为双曲线 xy = C；x、y 轴是 c = 0 的零流线，原点处 u = v = 0 为驻点，常称 90° 角域流。","points":["流线方程 xy = C，取 C = ±1、±2 画流线图","k > 0 时由速度分量定流动方向","原点为驻点，零流线是坐标轴"],"formula":"u = kx, v = −ky ⇒ xy = C","pitfall":"原点 u = v = 0 是驻点而非奇点，流线交汇于此需单独说明。","chap":"ch3"},{"id":"c3-ex-nonsteady","name":"迹线与流线例题","type":"example","sec":"sec3-1","desc":"速度场 u = t + 1、v = 1 的无周期不定常流，t = 0 时质点 A 位于原点：迹线为抛物线，t = 0 过原点的流线为角平分线，二者仅在原点相切。","points":["先由迹线微分方程积分再定常数","不同时刻过同一点的流线不同","说明不定常流中迹线与流线不重合"],"formula":"u = t + 1, v = 1","pitfall":"求某时刻运动方向要取该时刻过质点所在位置的流线，不是初始流线。","chap":"ch3"},{"id":"c3-steady","name":"定常与非定常流动","type":"concept","sec":"sec3-2","desc":"按运动参数是否随时间变化划分：定常流动中各参数仅是位置坐标的函数，∂v/∂t = 0；非定常流动中还随时间变化。参数既不随时间也不随位置变的称均匀流动。","points":["定常判据是运动参数不随时间变","均匀流要求参数与坐标也无关","定常流中当地加速度为零"],"formula":"∂v/∂t = 0（定常）","pitfall":"定常不等于均匀：定常流的速度仍可随位置剧烈变化。","chap":"ch3"},{"id":"c3-flowdim","name":"流动维数","type":"concept","sec":"sec3-2","desc":"按速度场所含空间自变量个数划分：v = v(x,y,z) 为三维，v = v(x,y) 或 v(r,z) 为二维，v = v(x) 或 v(s) 为一维；工程上常用平面、轴对称与管流平均速度作简化。","points":["维数由速度场自变量个数决定","平面流动、轴对称流动是二维简化","沿管道取平均速度即一维简化"],"pitfall":"维数由速度场的自变量个数定，不由管道或物体的几何形状定。","chap":"ch3"},{"id":"c3-corr","name":"动能与动量修正因子","type":"quantity","sec":"sec3-2","desc":"用平均速度把圆管流动简化成一维，会使断面动能、动量计算偏小，故引入动能修正因子 α 与动量修正因子 β，用实际速度分布的积分与平均速度等效值之比定义。","points":["α = ∫u³dA/(v̄³A)，β = ∫u²dA/(v̄²A)","层流圆管 α = 2、β = 4/3","湍流时两者仅略大于 1"],"formula":"α = ∫u³dA/(v̄³A), β = ∫u²dA/(v̄²A)","pitfall":"修正因子只用于动能、动量项，连续性方程与流量计算不需修正。","chap":"ch3"},{"id":"c3-flowrate","name":"流量","type":"quantity","sec":"sec3-2","desc":"单位时间流过某过流断面的流体量。体积流量 Q = ∫u dA，质量流量 Qm = ρQ；对封闭曲面指净流出流量，不可压缩时流入等于流出。","points":["Q = ∫_A u dA，单位 m³/s","Qm = ρQ，不可压缩时 ρ 为常数","封闭曲面取净流出，流入为负"],"formula":"Q = ∫_A u dA, Qm = ρQ","pitfall":"对封闭曲面要用净流出流量，不能把各面积上的流量直接相加。","chap":"ch3"},{"id":"c3-vavg","name":"平均流速","type":"quantity","sec":"sec3-2","desc":"假定过流断面上各点速度均匀、流量与实际相同所对应的速度，v̄ = Q/A；它是一维流动的等效速度，使 Q = v̄A，便于工程计算。","points":["v̄ = Q/A，反之 Q = v̄A","是流量等效速度，非算术平均","断面变小时平均速度增大"],"formula":"v̄ = Q/A","pitfall":"平均速度是流量等效值，不等于断面各点速度的算术平均。","chap":"ch3"},{"id":"c3-streamtube","name":"流管","type":"concept","sec":"sec3-2","desc":"在流场中取一条不与流线重合的封闭曲线，过曲线上每点作流线所围成的管状面；管壁由流线组成，流体不能穿出，定常流中形状不变。","points":["由流线围成，具有流线的瞬时性","定常流中流管像固定管道","流管内流体不会穿过管壁"],"pitfall":"流管壁面是流线组成的面，非定常时流管形状随时间改变。","chap":"ch3"},{"id":"c3-streamfilament","name":"流束与总流","type":"concept","sec":"sec3-2","desc":"流管内的流体称流束，其内处处与流线垂直的截面为过流断面（有效截面）；工程上把指定边界包围的流束称总流，如整根管道或渠道内的流体。","points":["微元流束的过流断面无限小，可代表流线","过流断面必须与流线垂直","总流常按一维流动取断面平均值处理"],"pitfall":"过流断面要与流线垂直，斜截断面不是有效截面。","chap":"ch3"},{"id":"c3-hydradius","name":"水力半径","type":"quantity","sec":"sec3-2","desc":"过流断面面积 A 与湿周 χ 之比，R = A/χ，综合反映断面尺寸与固壁接触长度对流动的影响；非圆断面用其定义水力直径 Dh = 4R。","points":["湿周 χ 为断面上与固壁接触的长度","圆管满流 R = d/4","非圆管道用 Dh = 4R 折算"],"formula":"R = A/χ, Dh = 4R","pitfall":"湿周只计与固壁接触的部分，明渠的自由液面不计入。","chap":"ch3"},{"id":"c3-varied","name":"缓变流与急变流","type":"concept","sec":"sec3-2","desc":"工程上把流线相互平行或基本平行的流动称缓变流，其过流断面是平面；流线弯曲、与来流夹角明显的称急变流。缓变流断面上压强近似按静水压强分布。","points":["缓变流流线近于平行、曲率小","缓变流过流断面可视为平面","急变流处不能按一维平均处理"],"pitfall":"缓变流是近似条件，弯头、阀门等流线明显弯曲处不能套用。","chap":"ch3"},{"id":"c3-system-cv","name":"系统与控制体","type":"concept","sec":"sec3-2","desc":"系统是由确定流体质点组成的集合，质量固定、边界随流体运动，对应拉格朗日观点；控制体是流场中固定不动的空间体积，流体可穿过控制面进出，对应欧拉观点。","points":["系统质量守恒，边界随质点迁移","控制体位置固定，控制面可有流体进出","输运公式把系统导数换成控制体积分"],"pitfall":"系统随流体运动、控制体固定不动，列方程时不能把两者混用。","chap":"ch3"},{"id":"c3-material-deriv","name":"随体导数","type":"law","sec":"sec3-3","desc":"跟随流体质点求得的物理量随时间变化率，等于当地导数与迁移导数之和：DB/Dt = ∂B/∂t + (v·∇)B；它把拉格朗日观点的导数用欧拉场表示出来。","points":["随体导数又称物质导数、质点导数","∂B/∂t 为当地导数，反映不定常性","(v·∇)B 为迁移导数，反映不均匀性"],"formula":"DB/Dt = ∂B/∂t + (v·∇)B","pitfall":"算随体导数要先锁定质点，不能把空间坐标当自变量直接求全导。","chap":"ch3"},{"id":"c3-local-deriv","name":"当地导数","type":"concept","sec":"sec3-3","desc":"固定空间点不动，物理量 B 对该点时间 t 的偏导 ∂B/∂t，反映流场的不定常性；定常流动中该项恒为零，与流场是否均匀无关。","points":["∂B/∂t 又称局部导数、时变导数","定常流中当地导数为零","与迁移导数共同组成随体导数"],"formula":"∂B/∂t","pitfall":"定常流中当地导数为零，但随体导数不一定为零。","chap":"ch3"},{"id":"c3-convect-deriv","name":"迁移导数","type":"concept","sec":"sec3-3","desc":"质点因位置迁移、流场不均匀而引起的物理量变化率 (v·∇)B = u∂B/∂x + v∂B/∂y + w∂B/∂z；均匀流场中该项为零。","points":["又称位变导数，来自流场不均匀","等于速度与物理量梯度的点积","均匀流中迁移导数为零"],"formula":"(v·∇)B = u∂B/∂x + v∂B/∂y + w∂B/∂z","pitfall":"迁移项由速度与空间梯度共同决定，速度为零时该项也为零。","chap":"ch3"},{"id":"c3-accel","name":"加速度场","type":"law","sec":"sec3-3","desc":"质点加速度是速度的随体导数，用欧拉坐标表示为 a = ∂v/∂t + (v·∇)v，即当地加速度与迁移加速度之和；它给出空间各点加速度随时间的分布。","points":["a = ∂v/∂t + (v·∇)v","当地加速度由不定常性引起","迁移加速度由速度场不均匀引起"],"formula":"a = ∂v/∂t + (v·∇)v","pitfall":"加速度不是 ∂v/∂t：定常流中 ∂v/∂t = 0，但质点仍可加速。","chap":"ch3"},{"id":"c3-ex-accel","name":"加速度场例题","type":"example","sec":"sec3-3","desc":"给定速度场后先按随体导数公式求 a 的三个分量，再分别代入原点与 (1,1,1) 点；两点加速度不同，说明加速度是空间点与时间的场量。","points":["先求加速度场，再代坐标求值","原点的加速度表达式最简单","(1,1,1) 点体现迁移项的贡献"],"pitfall":"求加速度要先求偏导再代点，反过来先代点会丢掉迁移项。","chap":"ch3"},{"id":"c3-helmholtz","name":"速度分解定理","type":"law","sec":"sec3-4","desc":"亥姆霍兹定理：流体微团内任一点的速度可分解为随微团平移的速度、绕瞬时轴的旋转速度与纯变形速度三部分，从而把旋转和变形从一般运动中分离出来。","points":["平移 + 旋转 + 变形三部分","变形含线变形与角变形","为区分有旋、无旋运动提供依据"],"formula":"v = v₀ + ω × δr + ε·δr","pitfall":"分解中的旋转与变形是微团自身运动，不含整体平移。","chap":"ch3"},{"id":"c3-line-strain","name":"线变形率","type":"quantity","sec":"sec3-4","desc":"微团沿坐标方向的相对伸长率 εxx = ∂u/∂x、εyy = ∂v/∂y、εzz = ∂w/∂z；三者之和为速度散度，表示微团体积膨胀率。","points":["εxx = ∂u/∂x，其余分量同理","体积膨胀率即速度散度","散度大于零为源，小于零为汇"],"formula":"εxx = ∂u/∂x, θ = ∂u/∂x + ∂v/∂y + ∂w/∂z","pitfall":"散度为零只说明不可压缩，不表示各线变形率都为零。","chap":"ch3"},{"id":"c3-ang-strain","name":"角变形率","type":"quantity","sec":"sec3-4","desc":"微团两相邻直角边夹角的变化率，如 εxy = ½(∂u/∂y + ∂v/∂x)，又称剪切变形速率或切变率；它使微团形状改变而体积不变。","points":["εxy = ½(∂u/∂y + ∂v/∂x)","三个分量对应 xy、xz、yz 平面","切变率与粘性切应力直接相关"],"formula":"εxy = ½(∂u/∂y + ∂v/∂x)","pitfall":"角变形率带 1/2 系数，与旋转角速度的 1/2 不要混为一谈。","chap":"ch3"},{"id":"c3-rotation","name":"旋转角速度","type":"quantity","sec":"sec3-4","desc":"微团绕某瞬时轴转动的角速度分量，如 ωx = ½(∂w/∂y − ∂v/∂z)；三个分量组成角速度矢量 ω，描述微团自身的刚性旋转。","points":["ωx = ½(∂w/∂y − ∂v/∂z)","三分量合成角速度矢量 ω","方向按右手定则确定"],"formula":"ωx = ½(∂w/∂y − ∂v/∂z), ω = ½∇×v","pitfall":"旋转角速度取偏导之差的一半，与角变形率的和式不同。","chap":"ch3"},{"id":"c3-vorticity","name":"涡量","type":"quantity","sec":"sec3-4","desc":"速度场的旋度 Ω = ∇×v，与角速度的关系为 Ω = 2ω；涡量描述流体质点旋转的强弱与方向，是判断有旋、无旋流动的判据。","points":["Ω = ∇×v = 2ω，注意因子 2","涡量场与速度场同属欧拉场","涡量处处为零的流场为无旋流"],"formula":"Ω = ∇×v = 2ω","pitfall":"涡量等于角速度的 2 倍，直接把 ω 当涡量会差一倍。","chap":"ch3"},{"id":"c3-irrotational","name":"无旋流动","type":"concept","sec":"sec3-4","desc":"流场中各点涡量（角速度）均为零的流动，即 ∂w/∂y = ∂v/∂z 等三式同时成立；无旋只说明微团不旋转，流线仍可以弯曲，如势涡。","points":["判据：Ω = 0，三个分量都为零","无旋流存在速度势 φ，v = ∇φ","流线弯曲不代表有旋"],"formula":"Ω = ∇×v = 0","pitfall":"流线弯曲不等于有旋，判据是涡量是否为零。","chap":"ch3"},{"id":"ch4","name":"第4章 流体动力学","type":"chapter","desc":"研究流体运动与作用力之间的关系，由质量守恒、能量守恒和动量定理建立连续性方程、伯努利方程、动量方程，并给出 N-S 方程，是管路与水力计算的理论基础。"},{"id":"sec4-1","name":"§4.1 连续性方程","type":"section","chap":"ch4","desc":"由质量守恒导出三维、微元流束与总流的连续性方程。"},{"id":"sec4-2","name":"§4.2 伯努利方程及其应用","type":"section","chap":"ch4","desc":"理想与实际流体的伯努利方程、水头线及测速测流量应用。"},{"id":"sec4-3","name":"§4.3 动量定理及其应用","type":"section","chap":"ch4","desc":"控制体动量方程及喷嘴、射流冲击等工程应用。"},{"id":"sec4-4","name":"§4.4 层流与湍流","type":"section","chap":"ch4","desc":"雷诺实验、雷诺数与流态判别，湍流的时均化描述。"},{"id":"sec4-5","name":"§4.5 N-S方程","type":"section","chap":"ch4","desc":"牛顿流体本构关系、N-S 方程及其边界条件。"},{"id":"c4-microanalysis","name":"微元分析法","type":"method","sec":"sec4-1","desc":"在流场中取边长 dx、dy、dz 的微元六面体，对 dt 时间内进出六个面的质量逐一列式，再由质量守恒把流出流入之差与内部质量变化等同起来。连续性方程、欧拉方程和 N-S 方程都由它导出。","points":["三对面上各有流入与流出，差值按泰勒级数取一阶","先列质量收支，再令其等于内部质量变化率","同一套微元体可反复用于受力与质量分析"],"pitfall":"易漏项：进出一阶差才是主项，只写流入不写流出就得不到净通量。","chap":"ch4"},{"id":"c4-cont3d","name":"连续性微分方程","type":"law","sec":"sec4-1","desc":"由微元六面体的质量守恒导出：单位时间内流出与流入微元体的质量净差，等于其内部质量的减少率。它是质量守恒定律在流场中的微分形式，对可压缩与不可压缩流体都成立。","points":["定常流时密度不随 t 变，只剩对流项","不可压时 ρ 为常数，化为速度散度为零","物理意义：净流出量等于内部质量减少率"],"formula":"∂ρ/∂t + ∂(ρu_x)/∂x + ∂(ρu_y)/∂y + ∂(ρu_z)/∂z = 0","pitfall":"可压缩流体不能直接写 ∇·v = 0，必须保留密度随时间和空间的变化项。","chap":"ch4"},{"id":"c4-contmicro","name":"微元流束连续性方程","type":"law","sec":"sec4-1","desc":"对微小流束取两个有效断面，侧面无质量进出，定常流动时流出与流入的质量相等，得 ρ₁u₁dA₁ = ρ₂u₂dA₂。它等价于沿流束质量流量守恒，是总流连续性方程的基础。","points":["任一流束沿程质量流量守恒，可压缩流体也成立","侧面无流入流出是推导的前提","两断面间有分流汇流时不能整束套用"],"formula":"ρ₁u₁dA₁ = ρ₂u₂dA₂","pitfall":"体积流量不变只对不可压缩流体成立，气体必须用质量流量列式。","chap":"ch4"},{"id":"c4-conttotal","name":"总流连续性方程","type":"law","sec":"sec4-1","desc":"把微元流束方程沿有效断面积分，以断面平均流速 v 代替点速，得 ρ₁v₁A₁ = ρ₂v₂A₂；不可压缩时简化为 v₁A₁ = v₂A₂。工程上均匀管流即用它把流量与管径、流速联系起来。","points":["ρvA = 常数，即沿程质量流量不变","不可压：v₁A₁ = v₂A₂，A 大处 v 小","引入平均流速是为把三维积分化为一维"],"formula":"ρ₁v₁A₁ = ρ₂v₂A₂；不可压 v₁A₁ = v₂A₂","pitfall":"粗管流速小、细管流速大，学生常把 v 与 A 误写成正比关系。","chap":"ch4"},{"id":"c4-eulereq","name":"欧拉运动微分方程","type":"law","sec":"sec4-2","desc":"对理想流体微元六面体作受力分析：质量力加六个面的法向压力，按牛顿第二定律写出方程。加速度项按质点导数展开为时变加速度与位变加速度之和，是伯努利方程的出发点。","points":["理想流体无粘性切应力，表面力只有法向压力","加速度 = 时变加速度 + 位变加速度","与欧拉平衡微分方程只差惯性项"],"formula":"ρ(∂u/∂t + (u·∇)u) = ρf − ∇p","pitfall":"与欧拉平衡方程混淆：静止时加速度项为零，才化简为 dp = ρf·dr。","chap":"ch4"},{"id":"c4-streamint","name":"沿流线积分","type":"method","sec":"sec4-2","desc":"把欧拉运动方程的三个分量式分别乘 dx、dy、dz 后相加，使左端化为全微分 dp/ρ + d(u²/2) + g dz，再沿同一条流线积分。这一步的假设决定了伯努利方程的适用范围。","points":["乘以 dx、dy、dz 相加，目的是凑成全微分","积分限沿同一条流线，不同流线常数不同","前提：不可压、定常、质量力只有重力"],"formula":"dp/ρ + d(u²/2) + g dz = 0","pitfall":"必须先乘 dx、dy、dz 再相加，直接对各分量式积分得不到全微分。","chap":"ch4"},{"id":"c4-bernoulli","name":"理想流体伯努利方程","type":"law","sec":"sec4-2","desc":"理想不可压缩流体定常流动沿同一流线的能量方程：位置水头、压强水头与速度水头之和为常数。它表明位能、压能、动能可以相互转换，而总和保持不变。","points":["同一流线上任取两点列式，常数相同","三项量纲均为长度 m，可逐项比较大小","z + p/γ + u²/(2g) = H 为总水头"],"formula":"z₁ + p₁/γ + u₁²/(2g) = z₂ + p₂/γ + u₂²/(2g)","pitfall":"两点必须取在同一条流线上，或取在同一缓变流过流断面上。","chap":"ch4"},{"id":"c4-bernenergy","name":"伯努利方程物理意义","type":"concept","sec":"sec4-2","desc":"z、p/γ、u²/(2g) 分别代表单位重量流体的位能、压能和动能；三者可互相转换而总和不变，故伯努利方程是能量守恒定律在理想流体中的表现形式，而不是力的平衡式。","points":["每项单位为 m，表示单位重量流体具有的能量","压强降低可由流速升高或位置下降来补偿","本质是能量守恒，不是力或压强的平衡"],"pitfall":"把方程当作力的平衡式逐项当压强使用，忽略三项都是单位重量的能量。","chap":"ch4"},{"id":"c4-headline","name":"水头线与几何意义","type":"concept","sec":"sec4-2","desc":"几何上三项依次为位置水头、压强水头、速度水头；z + p/γ 称测压管水头，三项之和为总水头。理想流体总水头线是水平线，实际流体因粘性耗散使总水头线沿程下降。","points":["总水头线 = 测压管水头线 + 速度水头","理想流体总水头线水平，实际流体为下降斜线","测压管水头线可升可降，取决于流速变化"],"formula":"H = z + p/γ + u²/(2g)","pitfall":"误认为实际流体总水头线也水平，忘记粘性造成的沿程水头损失。","chap":"ch4"},{"id":"c4-berncond","name":"伯努利方程适用条件","type":"concept","sec":"sec4-2","desc":"使用前须同时满足：不可压缩、定常流动、质量力只有重力、沿同一流线或同一缓变流断面积分、两断面间无能量输入输出且无分流汇流。实际流体还须计入两断面间的水头损失。","points":["不可压、定常、重力场、同流线或缓变流断面","急变流断面（弯头、阀门处）不能取作计算断面","有泵、水轮机或分流汇流时须改写方程"],"pitfall":"典型错误：泵前后直接套方程不加 H_i；在弯管等急变流断面取点。","chap":"ch4"},{"id":"c4-realtotal","name":"实际总流伯努利方程","type":"law","sec":"sec4-2","desc":"将微小流束方程乘以 γdQ 沿断面积分：势能积分借助缓变流断面上 z + p/γ 为常数化简，动能积分引入动能修正系数 α，再计入单位重量流体的平均水头损失 h_w。","points":["同一缓变流断面上 z + p/γ = 常数","h_w 只计两断面之间的平均能量损失","α 修正断面速度不均匀对动能积分的影响"],"formula":"z₁+p₁/γ+α₁v₁²/(2g) = z₂+p₂/γ+α₂v₂²/(2g)+h_w","pitfall":"两断面必须取在缓变流处，且 h_w 不能把断面之外的损失算进来。","chap":"ch4"},{"id":"c4-kincorr","name":"动能修正系数","type":"quantity","sec":"sec4-2","desc":"实际断面速度分布不均匀，用平均流速算出的动能小于真实动能积分，故引入 α = ∫u³dA/(v³A) 修正。圆管层流 α = 2，湍流约 1.05～1.10，工程计算常取 1。","points":["定义 α = ∫u³dA/(v³A)，恒大于 1","圆管层流 α = 2，湍流 α ≈ 1.05","α 越大说明断面速度分布越不均匀"],"formula":"α = ∫u³dA / (v³A)","pitfall":"α 只修正动能项，不影响压强项；层流取 α = 2 不能仍按 1 计算。","chap":"ch4"},{"id":"c4-pitot","name":"皮托管","type":"method","sec":"sec4-2","desc":"一根测压管正对来流感受驻点总压，另一根感受静压，两者之差即动压，由伯努利方程反算出测点流速。配水银压差计可把读数放大，用于管道与风洞测速。","points":["总压孔正对来流，静压孔垂直于流线","由压差 Δh 反算点速，需知测压计液体密度","测的是管轴点速，与断面平均流速差一系数"],"formula":"u = √(2gΔh(ρ′ − ρ)/ρ)","pitfall":"把皮托管读数直接当作断面平均流速，忘记乘以流速修正系数。","chap":"ch4"},{"id":"c4-venturi","name":"文丘里流量计","type":"method","sec":"sec4-2","desc":"由收缩段、喉部和扩散段组成，利用喉部流速升高、压强降低形成的压差反求流量；断面渐缩渐扩以减小损失，流量系数由实验标定，是节流式量测的典型装置。","points":["沿轴线列伯努利方程，再与连续性方程联立","喉部压差 Δh 越大，通过的流量越大","扩散段缓慢扩张，避免流线脱离增大损失"],"formula":"v₂ = √(2gΔh/(1−(A₂/A₁)²))，Q = A₂v₂","pitfall":"只列伯努利方程不够，必须联立连续性方程消去另一个速度。","chap":"ch4"},{"id":"c4-stagnation","name":"驻点压强","type":"example","sec":"sec4-2","desc":"绕流物体迎流顶冲点 S 处流速降为零，称驻点或滞流点。沿通过驻点的流线列伯努利方程，得 p_S = p∞ + ρu∞²/2，即来流动压全部转化为压强升高。","points":["驻点速度为零，动能全部转化为压能","例题：u∞ = 4.2 m/s 时 p_S ≈ 0.9 mH₂O","皮托管测速正是以驻点压强为原理"],"formula":"p_S = p∞ + ρu∞²/2","pitfall":"用静压公式求驻点压强；驻点压强比远前方高出一个动压。","chap":"ch4"},{"id":"c4-pumphead","name":"有能量输入的伯努利方程","type":"law","sec":"sec4-2","desc":"管路中装有水泵或水轮机时，两断面之间还有外加能量的输入 H_i 或输出 H_o，须在方程相应一侧加上或减去该水头。两断面常取两水池自由液面，速度水头为零。","points":["泵在左侧加 H_i，水轮机在右侧加 H_o","H_i 是泵给单位重量流体的能量，单位 m","取自由液面为断面可令速度水头为零"],"formula":"z₁+p₁/γ+α₁v₁²/(2g)+H_i = z₂+p₂/γ+α₂v₂²/(2g)+h_w","pitfall":"漏掉 H_i 是管路计算最常见的错误；泵前后不能当作同一条流线。","chap":"ch4"},{"id":"c4-momentum","name":"恒定总流动量方程","type":"law","sec":"sec4-3","desc":"取断面 1-1、2-2 之间的流段为控制体，定常时流段动量变化等于流出与流入的动量流量之差，也等于作用在流段上全部外力的合力。它是矢量方程，须先定正方向再投影。","points":["ΣF = ρQ(β₂v₂ − β₁v₁)，先定正方向再投影","外力含两断面压力、重力、管壁或叶片反力","只适用于定常流动、断面为渐变流的控制体"],"formula":"ΣF = ρQ(β₂v₂ − β₁v₁)","pitfall":"只算压力忘了管壁反力，或投影时符号与所选坐标轴不一致。","chap":"ch4"},{"id":"c4-momcorr","name":"动量修正系数","type":"quantity","sec":"sec4-3","desc":"用平均流速计算动量流量时，因断面速度分布不均需乘修正系数 β = ∫u²dA/(v²A)。圆管层流 β = 4/3，湍流约 1.02～1.05，工程计算中常取 1。","points":["定义 β = ∫u²dA/(v²A)，恒大于 1","圆管层流 β = 4/3，湍流 β ≈ 1.02","与动能修正系数 α 同源但数值不同"],"formula":"β = ∫u²dA / (v²A)","pitfall":"把 α 与 β 混用；层流 α = 2 而 β = 4/3，不能都取 2。","chap":"ch4"},{"id":"c4-nozzle","name":"喷嘴反力","type":"example","sec":"sec4-3","desc":"管路末端接收缩喷嘴后流速增大、压强降低，流体对喷嘴产生沿流向的拉力。取喷嘴内壁与两断面所围流段为控制体，列动量方程即可求出该力，是水力采煤喷嘴的设计依据。","points":["控制体取喷嘴内壁与进出口断面所围流段","外力为两断面压力加喷嘴对流体的作用力","射流对喷嘴的力与喷嘴对流体的力等值反向"],"pitfall":"只算动量变化而漏掉两端压力差与大气压作用，结果明显偏小。","chap":"ch4"},{"id":"c4-jetplate","name":"射流冲击导流片","type":"example","sec":"sec4-3","desc":"自由射流以速度 v 冲击固定导流片，偏转 θ 角后流出，动量方向改变而产生冲击力。随 θ 增大冲击力增大，θ = 180° 时最大，是水轮机斗叶与水射流除鳞的原型。","points":["F_x = ρQv(1 − cosθ)，F_y = ρQv sinθ","θ 增大冲击力增大，180° 时约为 2ρQv","忽略质量力与粘性，射流速率沿程不变"],"formula":"F = ρQv(1 − cosθ)","pitfall":"把 θ = 90° 当作最大冲击力；最大出现在射流反向流出时。","chap":"ch4"},{"id":"c4-reynolds-exp","name":"雷诺实验","type":"experiment","sec":"sec4-4","desc":"用玻璃管、有色液细管和阀门，逐渐开大阀门观察染色液线：流速小时呈一条直线（层流），流速增大到某值后突然散乱（湍流）；反向减小流速时，转变点对应的流速并不相同。","points":["上临界流速大、下临界流速小，两者不重合","粘性大的液体临界流速大，管径大的反而小","判别流态不能只看流速，要看雷诺数"],"pitfall":"误以为临界流速是唯一常数；它随流体粘性和管径而变化。","chap":"ch4"},{"id":"c4-laminar","name":"层流","type":"concept","sec":"sec4-4","desc":"流体质点不相互混杂、成层有序流动的流态。粘性作用占主导，遵循牛顿内摩擦定律，能量损失与流速的一次方成正比，只在雷诺数较小时出现。","points":["有序性：各层质点互不掺混，作直线运动","粘性主导，切应力由牛顿内摩擦定律给出","水头损失与流速的一次方成正比"],"pitfall":"只凭流速小就判为层流；层流还取决于管径与粘性，须用 Re 判别。","chap":"ch4"},{"id":"c4-turbulent","name":"湍流","type":"concept","sec":"sec4-4","desc":"速度、压强等物理量在时间和空间上发生不规则脉动的流动。质点强烈掺混、有旋，粘性与紊动共同作用，水头损失与流速的 1.75～2 次方成正比。","points":["无序、随机、有旋、混掺，脉动是本质特征","粘性切应力与紊动附加应力共同作用","水头损失约与 v² 成正比（1.75～2 次方）"],"pitfall":"认为湍流毫无规律；实际可用时均值和脉动统计量来描述。","chap":"ch4"},{"id":"c4-reynolds-num","name":"雷诺数","type":"quantity","sec":"sec4-4","desc":"Re = vd/ν = ρvd/μ，是惯性力与粘性力之比，表征二者谁在流动中占主导。Re 小则粘性约束质点运动呈层流，Re 大则惯性主导、微小扰动得以发展成湍流。","points":["无量纲数，Re = ρvd/μ = vd/ν","非圆管用当量直径 d_e = 4R = 4A/χ","R = A/χ 为水力半径，χ 为湿周"],"formula":"Re = vd/ν = ρvd/μ","pitfall":"非圆截面直接代几何直径；应代当量直径 4A/χ。","chap":"ch4"},{"id":"c4-rec","name":"临界雷诺数与流态判别","type":"law","sec":"sec4-4","desc":"下临界雷诺数 Re_c 是层流向湍流转变的分界，圆管取 2320：Re < Re_c 为层流，Re > Re_c 为湍流。上临界雷诺数易受扰动影响、数值不稳定，故不作工程判据。","points":["圆管下临界雷诺数 Re_c = 2320","Re < 2320 判为层流，Re > 2320 一般按湍流","异形断面各有自己的 Re_c 实验值"],"formula":"圆管 Re_c = 2320；Re < Re_c 为层流","pitfall":"用上临界雷诺数判别流态；上临界值随扰动变化，不能作判据。","chap":"ch4"},{"id":"c4-timemean","name":"时均化","type":"concept","sec":"sec4-4","desc":"湍流瞬时速度可分解为时均速度与脉动速度之和；把脉动量在足够长时段上取平均得零，于是用时均值描述平均运动，脉动部分另行统计其强度，这是湍流工程计算的基础。","points":["u = ū + u′，脉动量的时均值为零","脉动强度用均方根 √(u′²) 衡量","时均化后运动方程多出雷诺应力项"],"formula":"u = ū + u′，ū = (1/T)∫u dt","pitfall":"认为脉动时均值为零就等于没有影响；湍流附加应力正来自脉动。","chap":"ch4"},{"id":"c4-stokes","name":"牛顿流体本构关系","type":"law","sec":"sec4-5","desc":"把一维牛顿粘性定律推广到三维：法向应力与线变形率、切向应力与角变形率成线性关系，正应力中再扣除压强项，即 Stokes 假设，是建立 N-S 方程的前提。","points":["σ_xx = −p + 2μ∂u/∂x，其余正应力同理","τ_xy = μ(∂u/∂y + ∂v/∂x)，含两向速度梯度","不可压时体积变形率为零，粘性系数只有一个"],"formula":"τ_xy = μ(∂u/∂y + ∂v/∂x)","pitfall":"把切应力写成 μ∂u/∂y 的单向形式；三维中必须含另一方向的速度梯度。","chap":"ch4"},{"id":"c4-ns","name":"N-S方程","type":"law","sec":"sec4-5","desc":"把本构关系代入流体运动微分方程，得到不可压缩牛顿流体的纳维-斯托克斯方程。它是牛顿第二定律用于流体运动的特殊形式，与连续性方程联立后方程组封闭，可结合初边条件求解。","points":["惯性力 + 体积力 + 压差力 + 粘性力 = 0","非线性对流项使解析解只存在于少数流动","与连续性方程联立才封闭可解"],"formula":"ρ du/dt = ρf − ∇p + μ∇²u","pitfall":"漏写对流项 (u·∇)u，或把粘性项 μ∇²u 写成 μ∇(∇·u)。","chap":"ch4"},{"id":"c4-noslip","name":"无滑移边界条件","type":"concept","sec":"sec4-5","desc":"粘性流体紧贴固体壁面时与壁面之间没有相对滑动，壁面处流体质点速度为零。无粘流体不需要此条件，但法向速度仍须连续；非定常问题还要给出初始时刻的速度与压强分布。","points":["固壁处 u = v = w = 0，速度连续","无粘流体只要求法向速度连续","非定常流动须补充 t = 0 的初始条件"],"formula":"壁面处 u = v = w = 0","pitfall":"对无粘流体也加强无滑移条件，会与势流解矛盾、抹掉边界层。","chap":"ch4"},{"id":"ch5","name":"第5章 圆管流动与阻力损失","type":"chapter","desc":"粘性流体在圆管中的流动规律与阻力计算：从沿程、局部两类能量损失出发，建立层流与湍流的速度结构，确定沿程阻力系数与局部阻力系数，最后用于管路水力计算与孔口出流。"},{"id":"sec5-1","name":"§5.1 流体能量损失的形式","type":"section","chap":"ch5","desc":"沿程与局部两类损失的定义、达西公式与损失叠加"},{"id":"sec5-2","name":"§5.2 圆管中的层流流动","type":"section","chap":"ch5","desc":"微元受力分析、抛物线速度分布与 λ=64/Re"},{"id":"sec5-3","name":"§5.3 圆管中的湍流流动","type":"section","chap":"ch5","desc":"脉动与时均、粘性底层、光滑粗糙判据与对数分布"},{"id":"sec5-4","name":"§5.4 管中流动沿程阻力系数的确定","type":"section","chap":"ch5","desc":"尼古拉兹实验五区、莫迪图与柯尔布鲁克公式"},{"id":"sec5-5","name":"§5.5 局部阻力系数的确定","type":"section","chap":"ch5","desc":"各类局部障碍的 ζ 值、突扩突缩公式与当量长度"},{"id":"sec5-6","name":"§5.6 管路计算","type":"section","chap":"ch5","desc":"长管短管之分、串联并联特点与管网水力计算"},{"id":"sec5-7","name":"§5.7 孔口出流","type":"section","chap":"ch5","desc":"薄壁孔口与管嘴出流的系数体系及流量公式"},{"id":"c5-headloss","name":"水头损失","type":"concept","sec":"sec5-1","desc":"粘性流体在管中流动须克服内摩擦、撞击与涡旋，所消耗的机械能转为热量而散失；单位重量流体的损失称水头损失，量纲为长度，等于各沿程损失与局部损失之和。","points":["本质是机械能不可逆地转化为热能","h_w = Σh_f + Σh_j，可直接叠加","量纲为长度，故又称能头损失"],"formula":"h_w = Σh_f + Σh_j","chap":"ch5"},{"id":"c5-darcy","name":"达西公式","type":"law","sec":"sec5-1","desc":"沿程损失的通用计算式，把沿程阻力表示为动压头的 λ·L/d 倍；λ 由流态与相对粗糙度决定，是本课程要求定的核心系数，层流与湍流只是 λ 的取法不同。","points":["h_f 与管长、流速平方成正比，与管径成反比","λ 无量纲，是本章待定量","水力坡度 J = h_f/L = λ·v²/(2gd)"],"formula":"h_f = λ·(L/d)·(v²/2g) ， J = h_f/L","pitfall":"公式中 v 是断面平均流速，不是最大流速；λ 与 ζ 不可混用。","chap":"ch5"},{"id":"c5-hyd-slope","name":"水力坡度","type":"quantity","sec":"sec5-1","desc":"单位管长上的沿程损失，反映能头沿流程下降的快慢；等径管中总水头线与测压管水头线平行，坡度即其斜率，层流时 J 与 v 的一次方成正比。","points":["J = h_f/L，无量纲","层流 J ∝ v，湍流 J ∝ v^1.75~2","等径管中测压管水头线为直线"],"formula":"J = h_f/L = λ·v²/(2gd)","chap":"ch5"},{"id":"c5-reynolds","name":"雷诺数与流态","type":"quantity","sec":"sec5-2","desc":"Re=vd/ν 表征惯性力与粘性力之比，是判别流态的唯一准则；下临界 Re≈2320，上临界约 4000，工程上以 2320 为层流上限，超过即按湍流计算。","points":["Re = vd/ν，无量纲准则数","Re≤2320 层流，2320~4000 为过渡区","临界值与管径、流体种类无关"],"formula":"Re = vd/ν","pitfall":"临界雷诺数只取决于流道形状与入口扰动，换流体或改管径并不改变它。","chap":"ch5"},{"id":"c5-local-res","name":"局部阻力与局部损失","type":"concept","sec":"sec5-1","desc":"流体经过弯管、突扩突缩、阀门、三通等局部区域时，流速大小与方向被迫急剧改变，产生质点撞击、涡旋、二次流与流动分离而形成的阻力；损失集中在很短的流程内。","points":["损失机理：撞击、涡旋、二次流、分离","工程上视为集中于一点的能量损失","ζ 由局部障碍结构形式实验测定"],"formula":"h_j = ζ·v²/(2g)","chap":"ch5"},{"id":"c5-laminar-eq","name":"层流运动微分方程","type":"law","sec":"sec5-2","desc":"取与管轴同轴的微元圆柱体，由两端压差与侧表面切应力的轴向平衡建立；再代入牛顿内摩擦定律，得到速度梯度与压强梯度的线性关系，是全部层流结论的出发点。","points":["定常匀速：压差力与摩擦力平衡","切应力沿半径线性分布，轴心为零","联立 τ=−μdu/dr 得可积的一阶方程"],"formula":"τ = (Δp/(2L))·r ， du/dr = −Δp·r/(2μL)","chap":"ch5"},{"id":"c5-parabolic","name":"抛物线速度分布","type":"law","sec":"sec5-2","desc":"对速度梯度式积分并代入壁面 r=R 处 u=0 的边界条件，得速度沿半径按抛物线规律分布：轴心最大、壁面为零；由此推出最大流速恰为平均流速的 2 倍。","points":["边界条件 r=R 时 u=0 定积分常数","v_max = 2v̄，是层流断面的特征关系","切应力 τ = τ_w·r/R，壁面最大"],"formula":"u = Δp(R² − r²)/(4μL) ， v_max = 2v̄","pitfall":"抛物线分布须在起始段之后才成立，短管计算要另计入口段影响。","chap":"ch5"},{"id":"c5-hagen","name":"哈根-泊肃叶定律","type":"law","sec":"sec5-2","desc":"对抛物线速度分布在断面上积分得流量：流量正比于压差与 d⁴、反比于 μ 与管长；改写成水头形式即得层流沿程损失 h_f 与平均流速一次方成正比。","points":["Q ∝ d⁴，管径对流量影响极敏感","层流 h_f ∝ v，湍流 h_f ∝ v^1.75~2","可用于毛细管粘度计测 μ"],"formula":"Q = πd⁴Δp/(128μL) ， h_f = 32μLv/(ρgd²)","chap":"ch5"},{"id":"c5-alpha-beta","name":"动能与动量修正系数","type":"quantity","sec":"sec5-2","desc":"用平均流速代替真实速度分布计算动能与动量通量时引入的修正系数；对层流抛物线分布积分得 α=2、β=4/3，湍流时速度平坦，两者都接近 1，常近似取 1。","points":["α 修正动能项，β 修正动量项","层流 α=2、β=4/3；湍流近似为 1","由速度分布积分得到，与 Re 有关"],"formula":"α = 2 ， β = 4/3","pitfall":"α、β 只由速度分布决定，不要与局部阻力系数 ζ 混为一谈。","chap":"ch5"},{"id":"c5-lambda64","name":"层流沿程阻力系数","type":"quantity","sec":"sec5-2","desc":"把哈根-泊肃叶结果与达西公式逐项对比，得 λ=64/Re；λ 只随 Re 变化、与管壁粗糙度无关，这正是尼古拉兹图上层流区为一条双曲线的物理原因。","points":["λ=64/Re，Re 增大则 λ 减小","与相对粗糙度 Δ/d 完全无关","仅适用于 Re≤2320 的层流区"],"formula":"λ = 64/Re","pitfall":"层流 λ 与粗糙度无关，套用莫迪图粗糙管曲线会明显算错。","chap":"ch5"},{"id":"c5-pulsation","name":"脉动与时均法","type":"phenomenon","sec":"sec5-3","desc":"湍流中定点瞬时流速围绕平均值随机波动称脉动；取时间平均把瞬时量分解为时均量与脉动量，脉动量的时均值恒为零。时均参数不随时间变化即可按定常流动处理。","points":["u = ū + u′，u′ 的时均值为零","时均后湍流可当定常流动计算","研究湍流物理实质时不能忽略脉动"],"formula":"u = ū + u′ ， ū = (1/T)∫₀ᵀ u dt","chap":"ch5"},{"id":"c5-turb-layer","name":"湍流速度结构","type":"concept","sec":"sec5-3","desc":"管中湍流断面分三区：贴壁的粘性底层速度近线性、梯度极大；其外过渡区很薄，规律接近核心区；管轴湍流核心区脉动剧烈、质点强烈掺混，速度分布平坦。","points":["粘性底层极薄，粘性力主导","过渡区范围小，常并入核心区处理","核心区附加切应力占主导"],"chap":"ch5"},{"id":"c5-smooth-rough","name":"水力光滑与水力粗糙","type":"phenomenon","sec":"sec5-3","desc":"以粘性底层厚度 δ 与绝对粗糙度 Δ 的大小关系为判据：δ>Δ 时凸起被底层覆盖，λ 与粗糙度无关，称水力光滑；δ<Δ 时凸起暴露，涡旋加剧，λ 随 Δ/d 增大。","points":["同一根管在不同 Re 下可光滑也可粗糙","判据是 δ 与 Δ 的比较，非固定属性","粗糙度以相对粗糙度 Δ/d 参与计算"],"formula":"δ > Δ 为水力光滑；δ < Δ 为水力粗糙","pitfall":"光滑管不是“管子光滑”，而是粘性底层盖住了粗糙凸起。","chap":"ch5"},{"id":"c5-turb-stress","name":"湍流附加切应力","type":"concept","sec":"sec5-3","desc":"湍流总切应力由粘性切应力与脉动掺混引起的附加切应力（雷诺应力）组成；后者在核心区占主导，按普朗特混合长度理论表示为 ρL²(du/dy)²，L 为质点掺混路程。","points":["底层只有粘性切应力，核心区只有附加项","附加切应力源于脉动引起的动量交换","混合长度 L 与离壁距离近似成正比"],"formula":"τ = μ·du/dy + ρL²(du/dy)²","pitfall":"两项不是简单相加的量级相当：不同区域只有一项起作用。","chap":"ch5"},{"id":"c5-log-law","name":"对数速度分布","type":"law","sec":"sec5-3","desc":"把混合长度与切应力分布式代入并积分，得湍流核心区速度按对数规律分布；速度梯度小、断面分布平坦，用剪切速度 u*=√(τ_w/ρ) 无量纲化后近似与 Re 无关。","points":["u/u* 与 ln y 成线性关系","卡门常数 k≈0.4，由实验确定","核心区速度梯度小，接近均匀分布"],"formula":"u/u* = (1/k)·ln y + C ， u* = √(τ_w/ρ)","chap":"ch5"},{"id":"c5-nikuras","name":"尼古拉兹实验","type":"experiment","sec":"sec5-4","desc":"在管壁粘贴均匀砂粒造成可控的人工粗糙度，系统改变 Re 与 Δ/d 测定 λ，得到完整的 λ–Re–Δ/d 曲线；首次把阻力规律划分为五个区域，是莫迪图与各经验公式的实验基础。","points":["砂粒粗糙管，Δ/d 人为可控","曲线按 Re 与 Δ/d 分成五个区域","结果绘成 λ–Re–Δ/d 关系图"],"formula":"λ = f(Re, Δ/d)","chap":"ch5"},{"id":"c5-lambda-zones","name":"阻力系数五区","type":"concept","sec":"sec5-4","desc":"层流区 λ=64/Re；临界区 2320<Re<4000 无确定规律、工程上避开；湍流光滑区 λ 只随 Re 减小；过渡粗糙区 λ 同时依赖 Re 与 Δ/d；粗糙区 λ 只由 Δ/d 决定，与 Re 无关。","points":["I 区 Re≤2320：λ=64/Re","III 区 λ 随 Re 增大而减小，与 Δ/d 无关","V 区 λ 只由 Δ/d 决定，称平方阻力区"],"formula":"I:λ=64/Re；III:λ=f(Re)；V:λ=f(Δ/d)","pitfall":"过渡粗糙区两个因素都起作用，只查 Re 或只查粗糙度都会出错。","chap":"ch5"},{"id":"c5-moody","name":"莫迪图","type":"method","sec":"sec5-4","desc":"莫迪对天然粗糙管做大量实验，以 Re 为横坐标、λ 为纵坐标、Δ/d 为参数绘成的工程查图；已知 Re 与相对粗糙度即可直接读出 λ，免去逐区挑选公式的麻烦。","points":["层流段为 λ=64/Re 的一条直线","右侧各曲线趋于水平，对应粗糙区","绝对粗糙度可查手册表 C1.4.1"],"formula":"λ = f(Re, Δ/d)","chap":"ch5"},{"id":"c5-colebrook","name":"柯尔布鲁克公式","type":"law","sec":"sec5-4","desc":"湍流过渡粗糙区的半经验公式，由对数速度分布结合尼古拉兹实验数据拟合而成；λ 同时含 Re 与 Δ/d，是莫迪图过渡区曲线的数学依据，因 λ 出现在两边需迭代求解。","points":["适用于过渡粗糙区，兼顾粘性与粗糙度","λ 隐式出现，须迭代或查图","Re 很大时退化为粗糙区公式"],"formula":"1/√λ = −2lg(Δ/(3.7d) + 2.51/(Re√λ))","pitfall":"λ 在等式两边，直接代入一次得到的是近似值，须迭代到收敛。","chap":"ch5"},{"id":"c5-rough-formula","name":"湍流阻力经验公式","type":"law","sec":"sec5-4","desc":"工程上按区域选用显式近似式代替查图：光滑区常用布拉修斯式 λ=0.3164/Re^0.25（Re<10⁵），粗糙区用希弗林松式 λ=0.11(Δ/d)^0.25，避免迭代且精度足够。","points":["布拉修斯式限光滑区、Re<10⁵","粗糙区 λ 与 Re 无关，只含 Δ/d","过渡区仍推荐柯尔布鲁克式或莫迪图"],"formula":"λ = 0.3164/Re^0.25 ； λ = 0.11(Δ/d)^0.25","pitfall":"把布拉修斯式用于粗糙管会明显偏小，因它忽略了粗糙度的影响。","chap":"ch5"},{"id":"c5-zeta","name":"局部阻力系数","type":"quantity","sec":"sec5-5","desc":"把局部损失折算为动压头倍数的无量纲系数，由局部障碍的结构形式实验测定，难以解析计算；v 一般取局部障碍之后的断面平均流速，除特别注明外不可换基准。","points":["ζ 无量纲，随结构形式与 Re 变化","v 取障碍后平均流速，须与 ζ 配套","ζ→∞ 对应阀门完全关闭"],"formula":"h_j = ζ·v²/(2g)","pitfall":"ζ 与所取速度水头一一对应，换速度基准必须换算 ζ 值。","chap":"ch5"},{"id":"c5-area-change","name":"突扩与突缩","type":"law","sec":"sec5-5","desc":"截面突变处的局部损失：突扩流束骤然扩大形成死角涡旋，损失等于两流速差的动压头，ζ=(1−A₁/A₂)²；突缩流束先缩后扩，ζ≈0.5(1−A₂/A₁)，明显较小。","points":["突扩 ζ=(1−A₁/A₂)²，以细管速度计","突缩 ζ≈0.5(1−A₂/A₁)，小于同面积比突扩","A₂≫A₁ 时突扩 ζ→1，相当于出口"],"formula":"突扩 ζ=(1−A₁/A₂)² ； 突缩 ζ≈0.5(1−A₂/A₁)","pitfall":"突缩的 ζ 明显小于同面积比的突扩，两者公式不能互换。","chap":"ch5"},{"id":"c5-bend-valve","name":"弯头与阀门","type":"concept","sec":"sec5-5","desc":"弯管损失随转角、曲率半径与管径之比及 Re 变化，装导流片可削弱二次流、抑制分离；阀门损失随开度急剧增大，全开时闸阀最小、球阀最大，关闭时 ζ 趋于无穷。","points":["锐边入口 ζ=0.5，出口 ζ=1.0，内伸管 0.8","全开 ζ：闸阀 0.1、蝶阀 0.16、球阀 4.1","渐扩管在扩张角 5° 附近 ζ 最小"],"pitfall":"入口 ζ=0.5 与出口 ζ=1.0 常被漏算，短管计算时必须计入。","chap":"ch5"},{"id":"c5-equiv-length","name":"当量长度","type":"quantity","sec":"sec5-5","desc":"把局部损失折算成同一直径管段的沿程损失所对应的长度 l_e=ζd/λ，使局部损失与沿程损失合并为统一管长来计算，是长管简化与管路估算的常用手段。","points":["l_e = ζ·d/λ，量纲为长度","总损失按 L+Σl_e 的等效管长计算","λ 变小则同一 ζ 折算的 l_e 变长"],"formula":"l_e = ζ·d/λ","chap":"ch5"},{"id":"c5-long-short","name":"长管与短管","type":"concept","sec":"sec5-6","desc":"按局部损失与出口动压头能否忽略划分：长管以沿程损失为主，局部损失与出口速度水头可略去；短管三者同量级，必须用完整伯努利方程逐项计入。","points":["判据：Σh_j 与 v²/2g 远小于 Σh_f","长管 H ≈ h_f，短管须列完整方程","工程上 L/d 很大时可按长管处理"],"pitfall":"长管忽略的是局部损失和出口速度水头，不是忽略沿程损失。","chap":"ch5"},{"id":"c5-series","name":"串联管路","type":"law","sec":"sec5-6","desc":"管径不同的管段顺次连接而成，连接点无泄漏时各段流量相等；总水头损失等于各段沿程损失与局部损失之和，即损失沿程叠加，各段流速按连续性方程分配。","points":["各段流量相同：Q₁=Q₂=…","总损失为各段损失之和","各段流速不同，v 按面积反比分配"],"formula":"Q₁ = Q₂ = Q ， h_w = Σh_wi","chap":"ch5"},{"id":"c5-parallel","name":"并联管路","type":"law","sec":"sec5-6","desc":"各分支在共同节点处分流再汇合，节点间压差相同，故各支路水头损失相等；总流量等于各支流量之和，流量按各支阻抗自动分配，长而细的支管分得流量小。","points":["各支水头损失相等：h_w1=h_w2=…","总流量为各支流量之和","流量分配由各支阻抗决定"],"formula":"Q = ΣQ_i ， h_w1 = h_w2 = …","chap":"ch5"},{"id":"c5-network","name":"管网","type":"concept","sec":"sec5-6","desc":"由简单管路经串联、并联组合而成的系统，分枝状与环状两类；枝状按节点流量连续逐段推算，环状须同时满足节点 ΣQ=0 与每个闭合回路 Σh_w=0 两组条件。","points":["枝状管网按最长支路确定总水头","环状管网用哈代-克罗斯法迭代求解","两组条件：节点流量、回路阻力"],"formula":"ΣQ = 0 ， Σh_w = 0","chap":"ch5"},{"id":"c5-econ-velocity","name":"经济流速","type":"quantity","sec":"sec5-6","desc":"管径选择的技术经济折中：流速大则管径小、投资省但泵耗高，流速小则相反；使年折算费用最小的流速称经济流速，水常用 1~3 m/s，据此由流量反算管径。","points":["管径由 Q 与经济流速共同确定","水常用 1~3 m/s，气体另取更高值","年费用 = 折旧费 + 运行电费"],"formula":"d = √(4Q/(πv))","chap":"ch5"},{"id":"c5-orifice","name":"孔口出流分类","type":"concept","sec":"sec5-7","desc":"按壁厚分薄壁孔口（只有收缩的局部损失）与厚壁孔口（另有收缩后扩大与沿程损失）；按断面流速是否均匀分小孔口与大孔口；按下游条件分自由出流与淹没出流。","points":["薄壁与厚壁之别在于有无沿程损失","小孔口以断面流速均匀为判据","自由出流排入大气，淹没出流排入液体"],"chap":"ch5"},{"id":"c5-contraction","name":"收缩系数","type":"quantity","sec":"sec5-7","desc":"薄壁孔口边缘尖锐，流线不能急转，出流后在孔外形成直径最小的收缩断面 A_c；其面积与孔口几何面积之比即收缩系数 Cc≈0.62~0.64，孔口离侧壁越近收缩越不完全。","points":["C_c = A_c/A，恒小于 1","完全收缩时 Cc≈0.62~0.64","孔口位置影响收缩的完全程度"],"formula":"C_c = A_c/A ≈ 0.62~0.64","chap":"ch5"},{"id":"c5-thin-orifice","name":"薄壁小孔口出流","type":"law","sec":"sec5-7","desc":"对自由液面与收缩断面列伯努利方程，略去沿程损失、只计收缩的局部损失，得流速与流量公式；H 为液面到孔口形心的作用水头，淹没出流时换成两液面高差。","points":["v = Cv√(2gH)，Q = Cd·A√(2gH)","H 量到孔口形心，不是孔口上缘","容器很大时可略去液面下降速度"],"formula":"v = C_v√(2gH) ， Q = C_d·A√(2gH)","pitfall":"作用水头 H 应量至孔口形心；淹没出流改用上下游液面高差。","chap":"ch5"},{"id":"c5-cv-cd","name":"流速系数与流量系数","type":"quantity","sec":"sec5-7","desc":"Cv 为实际流速与理想流速之比，由孔口阻力系数定：Cv=1/√(1+ζc)≈0.97；Cd 为实际流量与理论流量之比，Cd=Cc·Cv≈0.60~0.62，因而 Cd 必小于 Cc 与 Cv 中的任一个。","points":["薄壁孔口 ζc≈0.06，故 Cv≈0.97","Cd = Cc·Cv ≈ 0.60~0.62","实测 Cd、Cv 可反算 Cc 与 ζc"],"formula":"C_d = C_c·C_v ≈ 0.60~0.62","pitfall":"Cv、Cc、Cd 都小于 1，但三者含义不同，不能互相替代。","chap":"ch5"},{"id":"c5-nozzle","name":"管嘴出流","type":"law","sec":"sec5-7","desc":"厚壁孔口在孔外接短管即管嘴：流束先在管内收缩、随后扩大，只有内收缩而无外收缩，故 Cc=1；损失含入口、突扩与后半段沿程三项，ζ≈0.5 时 Cv≈0.82，流量约为薄壁孔口的 1.3 倍。","points":["Cc=1，故 Cd=Cv≈0.82","ζ 由入口、突扩、沿程三部分组成","同水头同面积下流量大于薄壁孔口"],"formula":"ζ ≈ 0.5 ， C_v = 1/√(1+ζ) ≈ 0.82","chap":"ch5"},{"id":"ch6","name":"第6章 相似理论与量纲分析","type":"chapter","desc":"用量纲分析把物理关系化成无量纲式，再用相似理论把模型实验结果换算到原型。"},{"id":"sec6-1","name":"§6.1 量纲分析","type":"section","chap":"ch6","desc":"量纲与量纲和谐原理、瑞利法与 π 定理，把有量纲关系化为无量纲关系。"},{"id":"sec6-2","name":"§6.2 相似理论","type":"section","chap":"ch6","desc":"力学相似、相似准则数与判据、模型实验与近似相似。"},{"id":"c6-dim","name":"量纲","type":"concept","sec":"sec6-1","desc":"把物理导出量表示成基本量乘方之积的表达式，记作 dim q = L^α M^β T^γ；它只反映量的物理属性，与所选单位制无关，是量纲分析的基础。","points":["量纲与单位不同：量纲不随单位制改变","无量纲量的量纲为 1，如雷诺数","量纲式由基本量纲的乘方组成"],"formula":"dim q = L^α M^β T^γ","pitfall":"误把量纲当单位：同一量纲可对应 N、kgf 等多种单位。","chap":"ch6"},{"id":"c6-basedim","name":"基本量纲","type":"concept","sec":"sec6-1","desc":"彼此独立、不能相互导出的量纲。力学问题取长度 L、质量 M、时间 T 三个，故 m = 3；热学问题再加温度 Θ，m 的取值直接决定 π 的个数。","points":["力学问题 m = 3：L、M、T","基本量纲之间不能相互导出","SI 有 7 个基本量，流体力学常用 3 个"],"pitfall":"把力的量纲 F 当基本量纲，导致 m 取错、π 的数目不对。","chap":"ch6"},{"id":"c6-harmony","name":"量纲和谐性原理","type":"law","sec":"sec6-1","desc":"正确反映客观规律的物理方程，各项量纲必须一致；量纲不一致的式子一定错误。它是确定待定指数、检验经验公式结构是否合理的主要工具。","points":["方程两边及各项量纲相同","可用来确定系数或指数的量纲","量纲分析法赖以成立的理论依据"],"formula":"dim(左式) = dim(右式)","pitfall":"只核对首项与末项，忘记常数项也必须同量纲。","chap":"ch6"},{"id":"c6-rayleigh","name":"瑞利法","type":"method","sec":"sec6-1","desc":"设待求量是各影响因素幂次的乘积 y = k x₁^a x₂^b …，再按量纲和谐列出指数方程解出各指数。只适合影响因素少、能写成单项指数式的场合。","points":["先写幂函数式，再列量纲方程","指数由量纲和谐唯一确定","变量多时方程庞大，宜改用 π 定理"],"formula":"y = k x₁^a x₂^b x₃^c","pitfall":"影响因素超过四五个仍硬套，方程组庞大且容易漏解。","chap":"ch6"},{"id":"c6-pi","name":"π定理","type":"law","sec":"sec6-1","desc":"布金汉定理：n 个物理量含 m 个基本量纲时，过程可由 n−m 个独立的无量纲 π 量描述，变量数减少 m 个，是量纲分析中最具普遍性的方法。","points":["π 的个数为 n − m，且彼此独立","m 为该组物理量所含基本量纲数","结果写成 F(π₁, …, πₙ₋ₘ) = 0"],"formula":"f(x₁,…,xₙ) = 0 → F(π₁,…,πₙ₋ₘ) = 0","pitfall":"把 n 当成未知量个数，漏算被求量或多余因素，π 数就错。","chap":"ch6"},{"id":"c6-pisteps","name":"π定理步骤","type":"method","sec":"sec6-1","desc":"六步：写出函数关系式；数出基本量纲得 m；选 m 个基本物理量；写出 n−m 个 π = xᵢA₁^αA₂^βA₃^γ；按量纲和谐解指数；整理成准则关系式。","points":["第一步先列全影响因素 f(x₁…xₙ) = 0","π 项写成待求量与基本量的幂积","解出指数后代回并整理成准则式"],"formula":"πᵢ = xᵢ A₁^α A₂^β A₃^γ","pitfall":"基本物理量选得不独立，指数方程欠定或无解。","chap":"ch6"},{"id":"c6-basepick","name":"基本物理量选取","type":"method","sec":"sec6-1","desc":"从 n 个量中取 m 个作基本物理量，要求它们包含全部基本量纲且彼此量纲独立（量纲指数行列式不为零），通常取管径 d、流速 v、密度 ρ 分别代表 L、T、M。","points":["必须覆盖全部基本量纲 L、M、T","所选量之间不能互相导出","常取 d、v、ρ 三件套"],"pitfall":"同时选 d 与 l 作基本量，二者量纲相同，方程无法求解。","chap":"ch6"},{"id":"c6-dimless","name":"无量纲数","type":"concept","sec":"sec6-1","desc":"由若干物理量按量纲组合而成、量纲为 1 的量，数值不随单位制改变。常见有 Re、Fr、Eu、Sr、Ma、We，多代表两种力的比值，可把复杂关系压缩成少数准则间的函数式。","points":["同一现象的无量纲组合不唯一但等价","无量纲数常代表两种作用力的比值","模型实验要求对应准则数相等"],"formula":"Re = vd/ν，Fr = v/√(gl)，Eu = Δp/(ρv²)","pitfall":"以为无量纲组合只有唯一一种写法，其实可任意乘方组合。","chap":"ch6"},{"id":"c6-ex61","name":"例6-1 临界流速","type":"example","sec":"sec6-1","desc":"下临界流速 Vc 与 d、ρ、μ 有关，按瑞利法设 Vc = k d^a ρ^b μ^c，由量纲和谐解得 a = −1、b = −1、c = 1，得 Vc = Cμ/(ρd)，即 Vcd/ν 为常数 2320。","points":["M、L、T 三个方程定三个待定指数","结果可整理成 Vcd/ν = 2320","常数 2320 由雷诺实验给出"],"formula":"V_c = C μ/(ρ d)，C = 2320","pitfall":"把 μ 的量纲 M L⁻¹T⁻¹ 错写成 M L T⁻¹，指数就全错。","chap":"ch6"},{"id":"c6-ex62","name":"例6-2 沿程损失","type":"example","sec":"sec6-1","desc":"沿程压差与 d、V、ρ、μ、l、Δ 有关，n = 7、m = 3，用 π 定理得 4 个 π：Δp/(ρV²) = f(l/d, Δ/d, Re)，再由实验整理成达西公式。","points":["n = 7、m = 3，故有 4 个 π 项","π₁ 取 Δp/(ρV²) 最方便","l/d 可提出，λ 与 Re、Δ/d 有关"],"formula":"Δp/(ρV²) = f(l/d, Δ/d, Re)","pitfall":"把 l 与 Δ 都当长度合并，丢掉了相对粗糙度的影响。","chap":"ch6"},{"id":"c6-sim","name":"力学相似","type":"concept","sec":"sec6-2","desc":"模型与原型流动在对应点、对应时刻各物理量成比例，含几何、运动、动力相似，还须初始条件与边界条件相似；几何相似是前提，动力相似是主导，运动相似是表现。","points":["对应点、对应瞬时逐一成比例","初始与边界条件相似是充分条件","定常流动不要求初始条件相似"],"pitfall":"只做到几何相似就认为两流动相似，忽略动力相似。","chap":"ch6"},{"id":"c6-geo","name":"几何相似","type":"concept","sec":"sec6-2","desc":"模型与原型边界形状相似、一切对应线性尺寸成比例、对应夹角相等，比例尺 λl = l_p/l_m；由此导出面积比例尺 λl² 与体积比例尺 λl³。","points":["线性比例尺是三个基本比例尺之一","面积、体积比例尺由 λl 导出","粗糙度难按比例缩放，只能近似"],"formula":"λ_l = l_p/l_m，λ_A = λ_l²，λ_V = λ_l³","pitfall":"把面积比例尺写成 λl³，面积是长度的二次方。","chap":"ch6"},{"id":"c6-kine","name":"运动相似","type":"concept","sec":"sec6-2","desc":"模型与原型速度场相似，对应点速度方向相同、大小成比例，λv = v_p/v_m；再由物理量定义导出时间比例尺与加速度比例尺。","points":["速度比例尺也是基本比例尺","λt = λl/λv，λa = λv²/λl","速度场相似以几何相似为前提"],"formula":"λ_v = v_p/v_m，λ_t = λ_l/λ_v，λ_a = λ_v²/λ_l","pitfall":"只要求速度大小成比例，忘记方向必须相同。","chap":"ch6"},{"id":"c6-dyn","name":"动力相似","type":"concept","sec":"sec6-2","desc":"模型与原型受同种性质的外力，对应点力的方向相同、大小成比例，λF = F_p/F_m；密度比例尺 λρ 与 λl、λv 一起构成三个独立基本比例尺。","points":["要求作用力性质相同，同为重力等","λF = λρ λl² λv²","密度比例尺是第三个基本比例尺"],"formula":"λ_F = λ_ρ λ_l² λ_v²","pitfall":"模型与原型受力性质不同仍称动力相似，结论不可换算。","chap":"ch6"},{"id":"c6-scale","name":"比例尺","type":"concept","sec":"sec6-2","desc":"原型量与模型量之比。λl、λv、λρ 三个基本比例尺相互独立，一经选定其余物理量比例尺都可由量纲式导出，如压强 λρλv²、流量 λl²λv。","points":["三个基本比例尺独立可选","导出比例尺按量纲式写出","无量纲数的比例尺恒为 1"],"formula":"λ_p = λ_ρ λ_v²，λ_Q = λ_l² λ_v，λ_Re = 1","pitfall":"以为所有比例尺都能任意选，实际只有三个是独立的。","chap":"ch6"},{"id":"c6-newton","name":"牛顿相似准则","type":"law","sec":"sec6-2","desc":"把动力相似条件写成无量纲形式，得牛顿数 Ne = F/(ρl²v²)，表示作用力与惯性力之比；两流动动力相似的必要条件是 Ne_m = Ne_p，它是各种准则数的母式。","points":["牛顿数是各种准则数的母式","F 取不同性质的力即得不同准则","Ne 相等即外力与惯性力成比例"],"formula":"Ne = F/(ρ l² v²)，Ne_m = Ne_p","pitfall":"把 Ne 写成 F/(ρl³)，漏掉速度的二次方。","chap":"ch6"},{"id":"c6-re","name":"雷诺数","type":"quantity","sec":"sec6-2","desc":"Re = ρvd/μ = vd/ν，表示惯性力与粘性力之比。Re 小粘性作用强、流动呈层流；Re 大惯性占优、易转湍流，恒定有压管流下临界值约 2320。","points":["惯性力与粘性力之比","Re 小粘性主导，Re 大惯性主导","管道、液压、水力机械的主导准则"],"formula":"Re = ρvd/μ = vd/ν","pitfall":"特征长度取错：圆管应取直径 d，不能取半径或管长。","chap":"ch6"},{"id":"c6-fr","name":"弗劳德数","type":"quantity","sec":"sec6-2","desc":"Fr = v/√(gl)，表示惯性力与重力之比。重力起支配作用的明渠流、堰流与水工模型以 Fr 为决定性准则，要求 Fr_m = Fr_p，g 相同时 λv = √λl。","points":["惯性力与重力之比","重力主导的流动用它判相似","g 相同时 λv = √λl"],"formula":"Fr = v/√(g l)，Fr_m = Fr_p","pitfall":"把 Fr 写成 v²/(gl)，平方形式只在比较时勉强等价。","chap":"ch6"},{"id":"c6-eu","name":"欧拉数","type":"quantity","sec":"sec6-2","desc":"Eu = Δp/(ρv²)，表示压力与惯性力之比。压力主导的流动（自模区管流、风洞、气体绕流）以 Eu 为准则，Eu 相等给出压强比例尺 λp = λρλv²。","points":["压力与惯性力之比","自模区管流、风洞实验常用","Eu 相等即 λp = λρ λv²"],"formula":"Eu = Δp/(ρ v²)，Eu_m = Eu_p","pitfall":"把 Eu 与压力系数 Cp 混为一谈，二者差一个 1/2 系数。","chap":"ch6"},{"id":"c6-sr","name":"斯特劳哈尔数","type":"quantity","sec":"sec6-2","desc":"Sr = l/(vt)（也写作 fl/v），表示时变惯性力与位变惯性力之比，用于非定常流动，如周期性绕流、阀门启闭与螺旋桨的模型实验。","points":["时变惯性力与位变惯性力之比","非定常流动的决定性准则","定常流动中不必考虑"],"formula":"Sr = l/(v t) = f l/v","pitfall":"定常流动问题也强求 Sr 相等，属于多余约束。","chap":"ch6"},{"id":"c6-ma","name":"马赫数","type":"quantity","sec":"sec6-2","desc":"Ma = v/c，c 为当地声速，表示惯性力与弹性力之比，也表征流动的压缩程度；Ma < 0.3 一般可按不可压缩处理，Ma > 1 则出现激波。","points":["惯性力与弹性力之比","表征气体压缩性影响的大小","Ma < 0.3 可视为不可压缩"],"formula":"Ma = v/c，c = √(kRT)","pitfall":"用液体流速去算 Ma，液体压缩性极小，此准则无意义。","chap":"ch6"},{"id":"c6-we","name":"韦伯数","type":"quantity","sec":"sec6-2","desc":"We = ρv²l/σ，表示惯性力与表面张力之比。水深很浅的明渠流、毛细现象、多孔介质缓慢流动及液滴破碎等问题需考虑表面张力，要求 We 相等。","points":["惯性力与表面张力之比","浅水、毛细、液滴问题才重要","σ 为表面张力系数"],"formula":"We = ρ v² l/σ","pitfall":"一般管流也强求 We 相等，表面张力并非主要作用力。","chap":"ch6"},{"id":"c6-decide","name":"决定性相似准数","type":"concept","sec":"sec6-2","desc":"完全动力相似要求所有准则同时相等，实际因准则间常不相容而办不到；只能按流动性质选一个主导准则作判据：重力流取 Fr、管流取 Re、非定常取 Sr、可压缩取 Ma。","points":["按流动性质选出主导准则","准则间常不相容，无法全部满足","只保证主要动力相似即近似相似"],"pitfall":"不分流动类型，硬让 Re 与 Fr 同时相等，模型无法实现。","chap":"ch6"},{"id":"c6-approx","name":"近似模型法","type":"method","sec":"sec6-2","desc":"抓住主要矛盾、只保证决定性准则相等的方法，分三种：弗劳德模型法（λv = √λl，水利明渠）、雷诺模型法（λv = λν/λl，管道与水力机械）、欧拉模型法（自模区管流、风洞）。","points":["只满足主导准则，其余放宽","弗劳德法用于重力主导的水工模型","雷诺法用于粘性主导的管流模型"],"pitfall":"把弗劳德模型法用于有压管流，主导力的判断就错了。","chap":"ch6"},{"id":"c6-automodel","name":"自动模型区","type":"phenomenon","sec":"sec6-2","desc":"Re 增大到一定数值后粘性影响相对减弱，继续提高 Re 流动状态不再改变（如圆管阻力平方区），这一 Re 范围称自动模型区；区内 Re 准则失去判别作用，设计模型可不考虑粘性。","points":["Re 足够大后阻力系数不再随 Re 变","圆管湍流粗糙区即自模区","区内可改按欧拉准则设计模型"],"pitfall":"把层流区也当自模区，层流阻力恰与 Re 成正比。","chap":"ch6"},{"id":"c6-ex64","name":"例6-4 轿车风洞","type":"example","sec":"sec6-2","desc":"轿车高 1.5 m、车速 30 m/s，风洞风速 60 m/s。粘性阻力主导故选雷诺模型法，由 v_m h_m = v_p h_p 得 h_m = 0.75 m，再按力比例尺得原型阻力 1500 N。","points":["先判主导力，选用雷诺模型法","同种流体 ν 相同，故 v l 相等","F_p = F_m λl² λv² = 1500 N"],"formula":"h_m = 0.75 m，F = 1500 N","pitfall":"不加判断直接用弗劳德准则，本题重力并非主导力。","chap":"ch6"},{"id":"ch7","name":"第7章 流体输送机械","type":"chapter","desc":"研究泵与风机如何向流体输入机械能：离心泵的构件与能量转换、性能曲线与相似定律、扬程与允许安装高度的确定，以及节流、变速调节与泵的并联串联。"},{"id":"sec7-1","name":"§7.1 泵与风机的类型","type":"section","chap":"ch7","desc":"按作用对象与工作原理两种维度分类，明确泵与风机的差异及扬程、流量的含义"},{"id":"sec7-2","name":"§7.2 离心泵的主要构件及工作原理","type":"section","chap":"ch7","desc":"叶轮、泵壳、导叶轮、轴封的构造与作用，离心力输送过程及气缚成因"},{"id":"sec7-3","name":"§7.3 理论和实际特性曲线","type":"section","chap":"ch7","desc":"性能参数与三项损失，理论/实际 H-Q 曲线、功率与效率曲线、设计点、相似定律与比转数"},{"id":"sec7-4","name":"§7.4 泵的扬程和安装高度","type":"section","chap":"ch7","desc":"扬程的组成与测定，气蚀机理、汽蚀余量与允许安装高度、允许吸上真空高度的计算"},{"id":"sec7-5","name":"§7.5 离心泵流量调节和组合操作","type":"section","chap":"ch7","desc":"管路特性曲线与工况点的判读，节流与变速调节，泵的并联、串联特性"},{"id":"c7-pump-fan","name":"泵与风机","type":"concept","sec":"sec7-1","desc":"流体输送机械向流体作功以提高其机械能；对液体作功的称泵，对气体作功的称风机。气体密度小且可压缩，故风机在结构、压比与特性曲线上与泵有明显差异。","points":["泵含离心泵、往复泵、旋转泵、旋涡泵","风机含通风机、鼓风机、压缩机、真空泵","气体可压缩，风机须考虑密度变化"],"pitfall":"把风机当泵选型：气体密度随压强变化，性能曲线需按密度换算","chap":"ch7"},{"id":"c7-class-principle","name":"工作原理分类","type":"concept","sec":"sec7-1","desc":"按工作原理分三类：叶轮式靠高速旋转叶轮使流体动能增大再转为静压能，含离心式（径向）、轴流式（轴向）与混流式；容积式靠活塞或转子挤压升压；流体作用式靠高速射流带动另一股流体。","points":["叶轮式：动能先增大后转为静压能","容积式：缩小容积升压，流量近乎恒定","离心式径向甩出，轴流式轴向推流"],"pitfall":"混淆按作用对象分（泵/风机）与按工作原理分（叶轮式/容积式）","chap":"ch7"},{"id":"c7-head-flow","name":"扬程与流量","type":"quantity","sec":"sec7-1","desc":"扬程 H 是单位重量流体从机械获得的机械能，单位 m，又称压头；流量 Q 是单位时间输送给管路的流体体积，单位 m³/h。二者与效率、轴功率共同构成性能参数。","points":["扬程以米液柱计，数值与密度无关","流量指排到管路的体积流量","H、Q、η、N 是选泵的基本依据"],"formula":"H = (p₂−p₁)/(ρg) + (z₂−z₁) + (v₂²−v₁²)/(2g)","pitfall":"把扬程当作升扬高度，忽略压差与速度头项","chap":"ch7"},{"id":"c7-impeller","name":"叶轮","type":"method","sec":"sec7-2","desc":"叶轮由若干弯曲叶片组成，紧固在泵轴上随电机高速旋转，把机械能传给液体、提高其动能。按盖板分闭式、半闭式、开式，按吸入分单吸、双吸，多级泵轴上装多个叶轮以提高压头。","points":["闭式叶轮内漏最小、效率最高","开式无盖板，适输含颗粒悬浮液","双吸两侧进液，可平衡轴向推力"],"pitfall":"一味追求高效选闭式叶轮，输送含固体颗粒时易堵塞","chap":"ch7"},{"id":"c7-casing","name":"泵壳与导叶轮","type":"method","sec":"sec7-2","desc":"蜗形泵壳汇集叶轮甩出的液体并引出，流道逐渐扩大使流速降低，把大部分动能转为静压能；叶轮与泵壳间可装固定导叶轮，其叶片弯曲方向与叶轮相反，引导液流平缓转向、减小碰撞损失。","points":["蜗壳扩压：降速是动能转静压的关键","导叶轮叶片反向弯曲以顺应液流","泵壳兼具汇集与能量转换作用"],"pitfall":"把泵壳只看成盛液体的外壳，忽略其扩压转换功能","chap":"ch7"},{"id":"c7-shaft-seal","name":"轴封装置","type":"method","sec":"sec7-2","desc":"轴封装在泵轴穿出泵壳处，既防止高压液体外漏，也防止外界空气漏入破坏泵内真空。填料密封简单但有泄漏、维修量大；机械密封泄漏小、寿命长、功耗小，但加工要求高。","points":["填料密封不宜用于易燃、易爆、有毒液体","机械密封端面贴合，泄漏量小","轴封漏气会引发气缚、吸不上液"],"pitfall":"只把轴封当防漏液部件，忽略漏入空气会使泵失效","chap":"ch7"},{"id":"c7-work-process","name":"离心泵工作过程","type":"concept","sec":"sec7-2","desc":"灌泵后叶轮高速旋转，液体受离心力由中心甩向外周，压强升高并以高速进入蜗壳；蜗壳扩压使动能转静压能后从排出口排出，叶轮中心形成低压，池面压强把液体经吸入管压入，如此连续输送。","points":["启动前必须灌满液体，否则气缚","能量链：机械能→动能→静压能","吸液靠池面压强与泵内低压之差"],"pitfall":"以为泵能自行抽真空吸液，实际是池面压强把液体压入泵内","chap":"ch7"},{"id":"c7-air-binding","name":"气缚现象","type":"phenomenon","sec":"sec7-2","desc":"泵壳内残留空气时，空气密度远小于液体，叶轮旋转产生的离心力很小，叶轮中心无法形成足够低的压强把液体吸入，泵空转不出液，称为气缚。启动前须灌泵排气，吸入管底装止逆阀防止液体倒流。","points":["成因：空气密度小，离心力不足","表现：泵在转但无液体排出","防止：灌泵、底阀、轴封不漏气"],"pitfall":"把气缚与气蚀混为一谈：气缚在启动前有气，气蚀在运转中汽化","chap":"ch7"},{"id":"c7-velocity-triangle","name":"速度三角形","type":"concept","sec":"sec7-2","desc":"液体在叶轮中的绝对速度 c 可分解为随叶轮旋转的牵连速度 u 与沿叶片方向的相对速度 w，三者构成速度三角形。出口绝对速度的周向分量决定理论扬程，径向分量对应流量。","points":["c = u + w，出口角 β₂ 决定扬程","u₂ = πD₂n/60 随转速增大","相似工况要求速度三角形相似"],"formula":"H_T∞ = (u₂c₂cosα₂ − u₁c₁cosα₁)/g","pitfall":"把相对速度 w 当成液体真实速度，绝对速度才是流动速度","chap":"ch7"},{"id":"c7-efficiency","name":"泵效率","type":"quantity","sec":"sec7-3","desc":"泵内存在容积损失（泄漏与回流）、水力损失（摩擦与冲击）、机械损失（轴承与填料摩擦），效率 η 是三项损失的综合度量，等于有效功率与轴功率之比，随流量变化并在设计点最高。","points":["容积损失来自叶轮与泵壳间的泄漏","水力损失含沿程摩擦与流向冲击","η 随 Q 变化，并非固定常数"],"formula":"η = N_e/N = ρgQH/N","pitfall":"把铭牌效率当任意工况效率，实际它随流量明显变化","chap":"ch7"},{"id":"c7-shaft-power","name":"轴功率与有效功率","type":"quantity","sec":"sec7-3","desc":"轴功率 N 是电机输入泵轴的功率，有效功率 N_e 是液体实际获得的功率 ρgQH，二者由效率联系：N = N_e/η。选配电机时按轴功率并留余量，以免工况偏移时过载。","points":["有效功率只计液体真正得到的能量","N = ρgQH/η，Q 须用 m³/s","电机功率按轴功率加余量选取"],"formula":"N_e = ρgQH ， N = ρgQH/η","pitfall":"把 m³/h 直接代入 ρgQH，结果偏大 3600 倍","chap":"ch7"},{"id":"c7-theoretical-curve","name":"理论特性曲线","type":"law","sec":"sec7-3","desc":"假设叶片无限多、流体理想且无损失，由出口速度三角形与欧拉方程得理论扬程随流量线性下降：流量增大使出口绝对速度的周向分量减小。理论曲线是直线，实际曲线因损失向下弯曲。","points":["H_T 随 Q_T 线性下降，斜率为负","后弯叶片 β₂<90°，H 单调下降","假设：无损失、叶片无限多"],"formula":"H_T = u₂²/g − (u₂cotβ₂/(gA₂))Q_T","pitfall":"把理论直线当性能曲线，忽略冲击、摩擦与泄漏损失","chap":"ch7"},{"id":"c7-hq-curve","name":"实际H-Q曲线","type":"law","sec":"sec7-3","desc":"实测 H~Q 曲线在理论直线基础上扣除水力损失与冲击损失，呈向下弯曲的抛物线状，有平坦、陡降、驼峰等形状。测定条件为 20℃ 清水、常压、额定转速，输其他液体时需修正。","points":["介质 20℃ 清水、常压、额定转速","密度不影响 H、Q；粘度增大使 H、Q 降","平坦型适合流量变化大的场合"],"pitfall":"照搬清水曲线去选输热水或粘性液体的泵","chap":"ch7"},{"id":"c7-power-curve","name":"功率曲线","type":"law","sec":"sec7-3","desc":"N~Q 曲线表明转速一定时流量越大轴功率越大；Q = 0 时 N 最小但不为零，仍有圆盘摩擦与泄漏损失。因此离心泵启动前须关闭出口阀，使电机在最小电流下启动，避免烧坏电机。","points":["Q=0 时 N 最小，故关阀启动","Q 增大 N 单调上升，超流量会过载","N 随液体密度增大而增大"],"formula":"N = ρgQH/η ， Q 增大则 N 增大","pitfall":"误认为关阀会憋坏泵：离心泵关阀启动时功率最小","chap":"ch7"},{"id":"c7-design-point","name":"设计点与高效区","type":"concept","sec":"sec7-3","desc":"η~Q 曲线上效率最高点对应设计点，铭牌上的 H、Q、N 即该点数据；最高效率的 92% 以上区间称高效区，泵应尽量在此范围内运行，选泵时让工作点落在高效区中部最经济。","points":["设计点：η 最大、损失最小","高效区：η ≥ 0.92η_max 的流量范围","铭牌参数对应设计点而非任意工况"],"pitfall":"按最大流量选泵，导致工作点偏离高效区、长期耗能","chap":"ch7"},{"id":"c7-affinity-law","name":"相似定律","type":"law","sec":"sec7-3","desc":"同一台泵转速变化不大（±20% 内）且效率近似不变时，由出口速度三角形相似可得：流量与转速成正比、扬程与转速平方成正比、轴功率与转速三次方成正比，可据此换算任意转速下的曲线。","points":["Q∝n、H∝n²、N∝n³","降速时功率降得最快，变速调节省能","条件：相似工况、η 近似不变"],"formula":"Q/Q' = n/n' ， H/H' = (n/n')² ， N/N' = (n/n')³","pitfall":"把相似定律用于几何不相似的泵，它只适用同一台泵变速","chap":"ch7"},{"id":"c7-specific-speed","name":"比转数","type":"quantity","sec":"sec7-3","desc":"比转数 n_s 由相似定律导出，把设计点的流量、扬程与转速组合成一个综合参数，用来划分泵型：n_s 小为离心式，居中为混流式，大为轴流式，也是泵系列化与选型的依据。","points":["由设计点 Q、H 与转速算出","n_s 小为离心式，大为轴流式","同一系列泵 n_s 相同、几何相似"],"formula":"n_s = 3.65n√Q / H^(3/4)  （Q: m³/s，H: m）","pitfall":"把 m³/h 直接代入公式，n_s 会偏大 60 倍","chap":"ch7"},{"id":"c7-pump-head","name":"泵的扬程","type":"law","sec":"sec7-4","desc":"扬程是泵对单位重量液体提供的有效能量，单位 m。对实际管路它等于几何扬程、吸入与压出管路阻力损失、两液面压强差折合高度之和；运转中可由进出口压力表与真空表读数算出。","points":["H = H_G + H_l + (p_d−p_0)/(ρg)","两液面通大气时压差项为零","压力表加真空表读数可折算出 H"],"formula":"H = H_G + H_l + (p_d − p_0)/(ρg)","pitfall":"把扬程等同于几何升扬高度，漏掉阻力与压差项","chap":"ch7"},{"id":"c7-cavitation","name":"气蚀现象","type":"phenomenon","sec":"sec7-4","desc":"叶轮入口局部压强降到该温度下饱和蒸气压以下时液体汽化生成气泡，气泡被带到高压区瞬间内爆，产生微射流与数百大气压冲击，造成叶面剥蚀、振动噪声与性能下降；对策是提高入口压强、限制安装高度。","points":["成因：局部压强低于饱和蒸气压","危害：剥蚀、振动、噪声、H 与 η 下降","防止：降低安装高度、减小吸入阻力"],"pitfall":"以为气蚀只是噪声问题，其剥蚀会逐步损坏叶轮直至失效","chap":"ch7"},{"id":"c7-npsh","name":"汽蚀余量","type":"quantity","sec":"sec7-4","desc":"汽蚀余量 NPSH 表示泵入口液体高出饱和蒸气压的富余压头，是判断气蚀的判据：有效汽蚀余量由装置提供，必需汽蚀余量由泵本身决定，只有 NPSH_a ≥ NPSH_r 才不会气蚀。","points":["NPSH_a 随安装高度与吸入阻力增大而减小","NPSH_r 由泵试验测定，随流量增大而增大","NPSH_a = NPSH_r 即临界状态"],"formula":"NPSH_a = (p_0 − p_v)/(ρg) − H_g − h_l,s","pitfall":"把 NPSH 当成压强，它是压头（m），且须比较有效值与必需值","chap":"ch7"},{"id":"c7-suction-vacuum","name":"允许吸上真空高度","type":"quantity","sec":"sec7-4","desc":"允许吸上真空高度 H_s 是泵入口允许的最大真空度折合水柱，由泵样本给出；它随流量增大而减小，并需按当地大气压与水温修正。工程上用它换算允许安装高度，比 NPSH 更直观。","points":["H_s 由厂商试验测定并列入样本","大气压降低或水温升高时 H_s 减小","H_s 越大抗气蚀能力越强"],"formula":"H_s = (p_a − p_1)/(ρg) ， H_gs = H_s − v_1²/(2g) − h_l,s","pitfall":"把样本 H_s 直接当安装高度，漏减速度头与吸入管阻力","chap":"ch7"},{"id":"c7-install-height","name":"允许安装高度","type":"quantity","sec":"sec7-4","desc":"安装高度 H_g 是叶轮中心线到吸液池液面的垂直距离，允许安装高度是其上限。由入口压强不得低于饱和蒸气压反算，安装过高会使入口压强不足而气蚀，因此必须留有余量。","points":["H_g 从叶轮中心线量起，不是泵座底面","吸入管越短越粗，h_l,s 越小，H_g 可更大","实取允许值的九成左右留安全余量"],"formula":"H_g ≤ (p_0 − p_v)/(ρg) − NPSH_r − h_l,s","pitfall":"误按泵房地面或最低水位算 H_g，忽略吸液池水位变化","chap":"ch7"},{"id":"c7-head-example","name":"扬程测定算例","type":"example","sec":"sec7-4","desc":"例题：吸入管 d₁=250 mm、压出管 d₂=200 mm，真空表 3.92 N/cm²、压力表 83.3 N/cm²，高差 0.3 m，Q=60 L/s。先算两截面流速，再由伯努利方程得 H≈89 m，可反求效率。","points":["以真空表与压力表截面列伯努利方程","速度头差通常不足 1 m，可略","压头主要由表压折合高度贡献"],"pitfall":"忘记把 N/cm² 换算成 Pa，或漏掉 Δz 与速度头项","chap":"ch7"},{"id":"c7-pipeline-curve","name":"管路特性曲线","type":"law","sec":"sec7-5","desc":"管路所需压头随流量变化的关系 h_e = A + BQ²：A 为两液面势能差（含压差折合高度），B 为管路阻力系数。B 越大曲线越陡，称高阻管路；关小阀门即增大 B。","points":["A = Δz + Δp/(ρg)，与流量无关","B 含沿程与局部阻力，关阀则 B 增","曲线为开口向上的抛物线"],"formula":"h_e = A + BQ²","pitfall":"求工况点时泵曲线与管路曲线的流量单位不一致","chap":"ch7"},{"id":"c7-operating-point","name":"工况点","type":"concept","sec":"sec7-5","desc":"泵特性曲线与管路特性曲线的交点就是工况点，此时泵提供的扬程恰好等于管路所需压头，流量自动稳定于该点。图解法把管路曲线画在泵曲线上取交点，解析法则联立两方程求解。","points":["交点唯一，泵与管路在此自动平衡","图解法：两线交点即工况点","解析法：联立 H(Q) 与 h_e(Q)"],"formula":"H(Q) = h_e(Q) = A + BQ²","pitfall":"以为流量由泵单独决定，实际由泵与管路共同决定","chap":"ch7"},{"id":"c7-throttle","name":"节流调节","type":"method","sec":"sec7-5","desc":"在排出管上装调节阀，关小阀门增大管路阻力系数 B，使管路特性曲线变陡、工况点左移，流量减小。操作简便灵活，但多耗的压头成为阀门节流损失，泵在低效率区工作，长期运行不经济。","points":["实质是改变管路特性曲线","关小阀门 B 增大，流量减小","经济性差，适合小幅度频繁调节"],"pitfall":"用吸入管阀门调节流量，入口压强降低会引发气蚀","chap":"ch7"},{"id":"c7-speed-control","name":"变速与切削调节","type":"method","sec":"sec7-5","desc":"改变泵转速或切削叶轮外径，使泵特性曲线整体移动，在不额外增加管路阻力的情况下改变工况点；变速后 Q∝n、H∝n²、N∝n³，可保持高效运行，适合幅度大、时间长的调节。","points":["实质是改变泵特性曲线","降速使 H~Q 下移，工况点左移","切削叶轮外径不可恢复，须留余量"],"formula":"Q/Q' = n/n' ， H/H' = (n/n')²","pitfall":"变速范围过大时相似定律失效，还受电机与气蚀条件限制","chap":"ch7"},{"id":"c7-combination","name":"并联与串联","type":"concept","sec":"sec7-5","desc":"并联时各泵扬程相同、流量相加，合成曲线在相同 H 下叠加 Q，适合增大流量；串联时流量相同、扬程相加，在相同 Q 下叠加 H，适合提高扬程。组合后工况点仍由合成曲线与管路曲线的交点确定。","points":["并联：同 H 加 Q，总流量小于单泵之和","串联：同 Q 加 H，须防末级超压","合成曲线与管路曲线交点即新工况"],"formula":"并联 Q=ΣQ_i（H 相同）；串联 H=ΣH_i（Q 相同）","pitfall":"以为并联流量必定翻倍，管路越陡增益越小","chap":"ch7"}],"edges":[{"s":"fluid","t":"continuum","k":"pre","label":"由易流动性引出连续介质描述"},{"s":"particle","t":"continuum","k":"pre","label":"流体质点是连续介质的组成单元"},{"s":"continuum","t":"limit","k":"contrast","label":"适用条件与失效情形"},{"s":"continuum","t":"model","k":"pre","label":"连续介质是基本力学模型之一"},{"s":"continuum","t":"pstatic","k":"pre","label":"保证 p 是坐标的连续函数"},{"s":"rho","t":"gamma","k":"derive","label":"γ = ρg"},{"s":"rho","t":"specvol","k":"derive","label":"v = 1/ρ"},{"s":"rho","t":"relden","k":"derive","label":"d = ρ/ρ_w"},{"s":"rho","t":"gasEq","k":"derive","label":"状态方程给出 ρ(p,T)"},{"s":"kappa","t":"incomp","k":"derive","label":"κ→0 的理想化"},{"s":"alphaV","t":"incomp","k":"derive","label":"α_V→0 的理想化"},{"s":"incomp","t":"gasEq","k":"contrast","label":"低速空气可按不可压缩近似"},{"s":"sigma","t":"capillary","k":"derive","label":"表面张力驱动毛细现象"},{"s":"visc","t":"plateExp","k":"apply","label":"用平板实验观测粘性"},{"s":"plateExp","t":"newtonLaw","k":"derive","label":"实验归纳出内摩擦定律"},{"s":"newtonLaw","t":"mu","k":"derive","label":"μ 为比例系数"},{"s":"newtonLaw","t":"nu","k":"derive","label":"ν = μ/ρ"},{"s":"newtonLaw","t":"newtonian","k":"apply","label":"是否满足定律划分流体类别"},{"s":"newtonLaw","t":"ex21","k":"apply","label":"缝隙回转的摩擦功率"},{"s":"newtonian","t":"idealFluid","k":"contrast","label":"粘性常数 vs 粘性为零"},{"s":"visc","t":"tempVisc","k":"pre","label":"温度影响粘度机理"},{"s":"massForce","t":"unitMass","k":"derive","label":"除以质量得单位质量力"},{"s":"massForce","t":"euler","k":"pre","label":"平衡方程中的体积力项"},{"s":"massForce","t":"hydroEq","k":"apply","label":"重力场 f=(0,0,−g)"},{"s":"surfForce","t":"euler","k":"pre","label":"表面力决定压力梯度项"},{"s":"theory","t":"model","k":"apply","label":"理论分析的起点是建模型"},{"s":"expt","t":"model","k":"apply","label":"实验方案的简化前提"},{"s":"history","t":"theory","k":"pre","label":"理论分析传统的由来"},{"s":"golf","t":"visc","k":"apply","label":"边界层与压差阻力体现粘性效应"},{"s":"car","t":"golf","k":"contrast","label":"同为减阻，机理侧重不同"},{"s":"wing","t":"visc","k":"contrast","label":"理想环流 vs 粘性绕流"},{"s":"pprop","t":"euler","k":"pre","label":"无切应力是平衡方程的前提"},{"s":"visc","t":"pprop","k":"pre","label":"静止无速度梯度→切应力为零"},{"s":"euler","t":"dp","k":"derive","label":"各方向乘 dx,dy,dz 相加"},{"s":"dp","t":"potential","k":"derive","label":"不可压缩时有势"},{"s":"dp","t":"isobar","k":"derive","label":"dp=0 的曲面即等压面"},{"s":"dp","t":"hydroEq","k":"derive","label":"代入 f=(0,0,−g) 积分"},{"s":"potential","t":"isobar","k":"derive","label":"等压面即等势面"},{"s":"hydroEq","t":"energy","k":"derive","label":"两项的势能含义"},{"s":"hydroEq","t":"head","k":"derive","label":"两项的水头含义"},{"s":"hydroEq","t":"pformula","k":"derive","label":"由液面积分到深度 h"},{"s":"pformula","t":"pascal","k":"derive","label":"p₀ 项即帕斯卡定律"},{"s":"pformula","t":"pdist","k":"apply","label":"分布图的绘制依据"},{"s":"pformula","t":"pabs","k":"apply","label":"基准选择决定表示方法"},{"s":"pabs","t":"pgauge","k":"derive","label":"减去大气压"},{"s":"pgauge","t":"pvac","k":"derive","label":"负计示压强即真空度"},{"s":"pformula","t":"punit","k":"apply","label":"p=γh 给出液柱高换算"},{"s":"pformula","t":"manometer","k":"apply","label":"测压计读数原理"},{"s":"manometer","t":"pabs","k":"apply","label":"测绝对/表压"},{"s":"pformula","t":"planeforce","k":"derive","label":"积分得 P=p_cA"},{"s":"planeforce","t":"pcenter","k":"derive","label":"合力矩定理定作用点"},{"s":"pcenter","t":"rectplane","k":"apply","label":"矩形是特例"},{"s":"planeforce","t":"rectplane","k":"apply","label":"矩形平面直接代入"},{"s":"curvedforce","t":"pbody","k":"derive","label":"垂直分力=压力体重"},{"s":"curvedforce","t":"procedure","k":"apply","label":"七步求解程序"},{"s":"pbody","t":"procedure","k":"pre","label":"先定压力体再求 P_z"},{"s":"planeforce","t":"ex33","k":"apply","label":"闸门总压力计算"},{"s":"pcenter","t":"ex33","k":"apply","label":"确定作用点"},{"s":"hydroEq","t":"isobar","k":"apply","label":"重力场等压面为水平面"},{"s":"newtonLaw","t":"visc","k":"derive","label":"定律是粘性的定量表达"},{"s":"incomp","t":"manometer","k":"pre","label":"测压计按不可压缩液体计算"},{"s":"isobar","t":"pformula","k":"pre","label":"同种流体等压面水平→p=γh"},{"s":"c3-lagrange","t":"c3-euler","k":"contrast","label":"随体法与当地法之别"},{"s":"c3-lagrange","t":"c3-traj","k":"derive","label":"跟踪质点得迹线"},{"s":"c3-lagrange","t":"c3-system-cv","k":"apply","label":"系统对应拉氏观点"},{"s":"c3-euler","t":"c3-field","k":"derive","label":"引出物理量场"},{"s":"c3-euler","t":"c3-system-cv","k":"apply","label":"控制体对应欧拉观点"},{"s":"c3-euler","t":"c3-material-deriv","k":"derive","label":"欧拉场求质点导数"},{"s":"c3-field","t":"c3-streamline","k":"pre","label":"流线由速度场定义"},{"s":"c3-field","t":"c3-flowrate","k":"derive","label":"速度积分得流量"},{"s":"c3-traj","t":"c3-streamline","k":"contrast","label":"定常流中二者重合"},{"s":"c3-traj","t":"c3-ex-nonsteady","k":"apply","label":"用于求迹线方程"},{"s":"c3-streamline","t":"c3-ex-corner","k":"apply","label":"积分求双曲线流线"},{"s":"c3-streamline","t":"c3-ex-nonsteady","k":"apply","label":"用于求流线方程"},{"s":"c3-streakline","t":"c3-traj","k":"contrast","label":"脉线并非质点轨迹"},{"s":"c3-steady","t":"c3-local-deriv","k":"derive","label":"定常得当地项为零"},{"s":"c3-flowdim","t":"c3-vavg","k":"pre","label":"一维化用平均速度"},{"s":"c3-flowdim","t":"c3-corr","k":"derive","label":"一维化引入修正因子"},{"s":"c3-vavg","t":"c3-corr","k":"pre","label":"修正以平均速度为基准"},{"s":"c3-flowrate","t":"c3-vavg","k":"derive","label":"由流量定平均速度"},{"s":"c3-streamtube","t":"c3-streamfilament","k":"derive","label":"管内流体即流束"},{"s":"c3-streamfilament","t":"c3-varied","k":"derive","label":"流线平行判缓变流"},{"s":"c3-streamfilament","t":"c3-hydradius","k":"derive","label":"断面与湿周定 R"},{"s":"c3-material-deriv","t":"c3-local-deriv","k":"derive","label":"分解出当地项"},{"s":"c3-material-deriv","t":"c3-convect-deriv","k":"derive","label":"分解出迁移项"},{"s":"c3-material-deriv","t":"c3-accel","k":"derive","label":"B 取速度得加速度"},{"s":"c3-accel","t":"c3-ex-accel","k":"apply","label":"代入场求加速度值"},{"s":"c3-helmholtz","t":"c3-line-strain","k":"derive","label":"分解出线变形"},{"s":"c3-helmholtz","t":"c3-ang-strain","k":"derive","label":"分解出角变形"},{"s":"c3-helmholtz","t":"c3-rotation","k":"derive","label":"分解出旋转"},{"s":"c3-rotation","t":"c3-vorticity","k":"derive","label":"角速度二倍为涡量"},{"s":"c3-vorticity","t":"c3-irrotational","k":"derive","label":"涡量为零即无旋"},{"s":"c4-microanalysis","t":"c4-cont3d","k":"pre","label":"微元体质量收支"},{"s":"c4-cont3d","t":"c4-contmicro","k":"derive","label":"沿流束积分得"},{"s":"c4-contmicro","t":"c4-conttotal","k":"derive","label":"断面积分取平均"},{"s":"c4-eulereq","t":"c4-streamint","k":"derive","label":"乘 dx 相加积分"},{"s":"c4-streamint","t":"c4-bernoulli","k":"derive","label":"积分得能量方程"},{"s":"c4-bernoulli","t":"c4-bernenergy","k":"apply","label":"解读能量守恒"},{"s":"c4-bernoulli","t":"c4-headline","k":"apply","label":"几何化为水头线"},{"s":"c4-berncond","t":"c4-bernoulli","k":"pre","label":"使用前核对条件"},{"s":"c4-bernoulli","t":"c4-realtotal","k":"derive","label":"加损失与 α 修正"},{"s":"c4-berncond","t":"c4-realtotal","k":"pre","label":"缓变流断面前提"},{"s":"c4-realtotal","t":"c4-kincorr","k":"apply","label":"动能积分需修正"},{"s":"c4-realtotal","t":"c4-pumphead","k":"derive","label":"加入输入水头"},{"s":"c4-bernoulli","t":"c4-stagnation","k":"apply","label":"求驻点压强"},{"s":"c4-stagnation","t":"c4-pitot","k":"pre","label":"驻点压强为原理"},{"s":"c4-bernoulli","t":"c4-pitot","k":"apply","label":"反算点流速"},{"s":"c4-bernoulli","t":"c4-venturi","k":"apply","label":"节流压差测流量"},{"s":"c4-bernoulli","t":"c4-momentum","k":"contrast","label":"能量法与动量法"},{"s":"c4-momentum","t":"c4-momcorr","k":"apply","label":"动量流量修正"},{"s":"c4-momentum","t":"c4-nozzle","k":"apply","label":"求喷嘴反力"},{"s":"c4-momentum","t":"c4-jetplate","k":"apply","label":"求射流冲击力"},{"s":"c4-reynolds-exp","t":"c4-laminar","k":"derive","label":"小流速下呈层流"},{"s":"c4-reynolds-exp","t":"c4-turbulent","k":"derive","label":"大流速下呈湍流"},{"s":"c4-laminar","t":"c4-turbulent","k":"contrast","label":"两种流态对照"},{"s":"c4-reynolds-exp","t":"c4-reynolds-num","k":"derive","label":"归纳出准则数"},{"s":"c4-reynolds-num","t":"c4-rec","k":"apply","label":"据 Re 判别流态"},{"s":"c4-rec","t":"c4-laminar","k":"apply","label":"小于临界判层流"},{"s":"c4-turbulent","t":"c4-timemean","k":"apply","label":"脉动量时均化"},{"s":"c4-stokes","t":"c4-ns","k":"derive","label":"本构代入运动方程"},{"s":"c4-ns","t":"c4-eulereq","k":"derive","label":"忽略粘性得欧拉"},{"s":"c4-ns","t":"c4-noslip","k":"pre","label":"求解需边界条件"},{"s":"c5-headloss","t":"c5-darcy","k":"derive","label":"沿程损失的计算式"},{"s":"c5-darcy","t":"c5-hyd-slope","k":"derive","label":"除以管长得坡度"},{"s":"c5-reynolds","t":"c5-lambda-zones","k":"apply","label":"按 Re 划分阻力区"},{"s":"c5-headloss","t":"c5-local-res","k":"derive","label":"另一类：局部损失"},{"s":"c5-local-res","t":"c5-zeta","k":"derive","label":"用 ζ 表示局部损失"},{"s":"c5-reynolds","t":"c5-lambda64","k":"pre","label":"层流区取 64/Re"},{"s":"c5-laminar-eq","t":"c5-parabolic","k":"derive","label":"积分得抛物线分布"},{"s":"c5-parabolic","t":"c5-hagen","k":"derive","label":"积分流量得泊肃叶定律"},{"s":"c5-hagen","t":"c5-lambda64","k":"derive","label":"与达西式对比"},{"s":"c5-parabolic","t":"c5-alpha-beta","k":"derive","label":"积分得修正系数"},{"s":"c5-pulsation","t":"c5-turb-stress","k":"derive","label":"脉动引起附加切应力"},{"s":"c5-pulsation","t":"c5-turb-layer","k":"pre","label":"时均化后划分三区"},{"s":"c5-turb-stress","t":"c5-log-law","k":"derive","label":"混合长度积分得对数律"},{"s":"c5-turb-layer","t":"c5-smooth-rough","k":"pre","label":"比较 δ 与 Δ"},{"s":"c5-log-law","t":"c5-colebrook","k":"pre","label":"对数律是半经验公式基础"},{"s":"c5-nikuras","t":"c5-lambda-zones","k":"derive","label":"实验曲线划分为五区"},{"s":"c5-nikuras","t":"c5-moody","k":"apply","label":"实验数据绘成莫迪图"},{"s":"c5-colebrook","t":"c5-moody","k":"apply","label":"过渡区曲线据式绘制"},{"s":"c5-rough-formula","t":"c5-lambda-zones","k":"apply","label":"各区的显式近似式"},{"s":"c5-lambda-zones","t":"c5-colebrook","k":"pre","label":"过渡粗糙区用柯氏公式"},{"s":"c5-area-change","t":"c5-zeta","k":"apply","label":"给出突扩突缩 ζ 值"},{"s":"c5-bend-valve","t":"c5-zeta","k":"apply","label":"查表得弯头阀门 ζ"},{"s":"c5-zeta","t":"c5-equiv-length","k":"derive","label":"折算为当量长度"},{"s":"c5-equiv-length","t":"c5-long-short","k":"apply","label":"短管计算计入局部损失"},{"s":"c5-long-short","t":"c5-series","k":"pre","label":"简单管路是复杂管路基础"},{"s":"c5-series","t":"c5-network","k":"apply","label":"串接组成枝状管网"},{"s":"c5-parallel","t":"c5-network","k":"apply","label":"并接组成环状管网"},{"s":"c5-econ-velocity","t":"c5-long-short","k":"apply","label":"按经济流速选管径"},{"s":"c5-orifice","t":"c5-thin-orifice","k":"pre","label":"薄壁小孔口为基本情形"},{"s":"c5-thin-orifice","t":"c5-contraction","k":"derive","label":"出流收缩定义 Cc"},{"s":"c5-contraction","t":"c5-cv-cd","k":"derive","label":"Cd = Cc·Cv"},{"s":"c5-cv-cd","t":"c5-thin-orifice","k":"apply","label":"系数代入出流公式"},{"s":"c5-contraction","t":"c5-nozzle","k":"contrast","label":"管嘴无外收缩 Cc=1"},{"s":"c5-nozzle","t":"c5-thin-orifice","k":"contrast","label":"流量大于薄壁孔口"},{"s":"c6-basedim","t":"c6-dim","k":"pre","label":"组成导出量纲"},{"s":"c6-dim","t":"c6-harmony","k":"pre","label":"各项量纲须一致"},{"s":"c6-harmony","t":"c6-rayleigh","k":"apply","label":"定待定指数"},{"s":"c6-rayleigh","t":"c6-ex61","k":"apply","label":"求临界流速式"},{"s":"c6-pi","t":"c6-pisteps","k":"apply","label":"按六步求解"},{"s":"c6-basepick","t":"c6-pisteps","k":"pre","label":"先选三个基本量"},{"s":"c6-pisteps","t":"c6-ex62","k":"apply","label":"导出达西公式"},{"s":"c6-dim","t":"c6-dimless","k":"derive","label":"组合成无量纲量"},{"s":"c6-ex61","t":"c6-re","k":"derive","label":"给出雷诺数临界值"},{"s":"c6-sim","t":"c6-geo","k":"pre","label":"含几何相似一项"},{"s":"c6-geo","t":"c6-kine","k":"pre","label":"几何相似是前提"},{"s":"c6-kine","t":"c6-dyn","k":"pre","label":"速度场先一致"},{"s":"c6-dyn","t":"c6-newton","k":"derive","label":"力比导出牛顿数"},{"s":"c6-scale","t":"c6-newton","k":"pre","label":"比例尺定准则数"},{"s":"c6-newton","t":"c6-fr","k":"derive","label":"F 取重力"},{"s":"c6-newton","t":"c6-re","k":"derive","label":"F 取粘性力"},{"s":"c6-newton","t":"c6-eu","k":"derive","label":"F 取压力"},{"s":"c6-newton","t":"c6-sr","k":"derive","label":"F 取时变惯性力"},{"s":"c6-newton","t":"c6-ma","k":"derive","label":"F 取弹性力"},{"s":"c6-newton","t":"c6-we","k":"derive","label":"F 取表面张力"},{"s":"c6-re","t":"c6-decide","k":"pre","label":"管流的主导准则"},{"s":"c6-fr","t":"c6-decide","k":"pre","label":"重力流主导准则"},{"s":"c6-decide","t":"c6-approx","k":"apply","label":"只保主导准则"},{"s":"c6-approx","t":"c6-automodel","k":"apply","label":"自模区免粘性"},{"s":"c6-automodel","t":"c6-eu","k":"apply","label":"改按欧拉准则"},{"s":"c6-approx","t":"c6-ex64","k":"apply","label":"选雷诺模型法"},{"s":"c7-class-principle","t":"c7-work-process","k":"apply","label":"叶轮式即离心原理"},{"s":"c7-pump-fan","t":"c7-head-flow","k":"apply","label":"用 H、Q 评价性能"},{"s":"c7-head-flow","t":"c7-pump-head","k":"pre","label":"扬程定义是基础"},{"s":"c7-work-process","t":"c7-air-binding","k":"pre","label":"先懂吸液再懂气缚"},{"s":"c7-work-process","t":"c7-cavitation","k":"pre","label":"入口低压源于吸液"},{"s":"c7-impeller","t":"c7-work-process","k":"apply","label":"叶轮是作功部件"},{"s":"c7-casing","t":"c7-work-process","k":"apply","label":"蜗壳扩压转换能量"},{"s":"c7-shaft-seal","t":"c7-work-process","k":"apply","label":"轴封维持泵内真空"},{"s":"c7-velocity-triangle","t":"c7-theoretical-curve","k":"derive","label":"由速度三角形推得"},{"s":"c7-theoretical-curve","t":"c7-hq-curve","k":"derive","label":"扣除损失得实际线"},{"s":"c7-theoretical-curve","t":"c7-affinity-law","k":"derive","label":"速度三角形相似"},{"s":"c7-affinity-law","t":"c7-specific-speed","k":"derive","label":"相似定律导出"},{"s":"c7-efficiency","t":"c7-design-point","k":"derive","label":"η 极大值定设计点"},{"s":"c7-efficiency","t":"c7-shaft-power","k":"apply","label":"η 联系 N 与 Ne"},{"s":"c7-power-curve","t":"c7-work-process","k":"apply","label":"关阀启动依据"},{"s":"c7-hq-curve","t":"c7-operating-point","k":"apply","label":"提供交点一侧"},{"s":"c7-pipeline-curve","t":"c7-operating-point","k":"apply","label":"管路曲线定交点"},{"s":"c7-operating-point","t":"c7-throttle","k":"apply","label":"节流移动工况点"},{"s":"c7-operating-point","t":"c7-speed-control","k":"apply","label":"变速移动工况点"},{"s":"c7-operating-point","t":"c7-combination","k":"apply","label":"组合后重定工况"},{"s":"c7-cavitation","t":"c7-npsh","k":"pre","label":"防气蚀需控制 NPSH"},{"s":"c7-npsh","t":"c7-install-height","k":"derive","label":"反算允许高度"},{"s":"c7-suction-vacuum","t":"c7-install-height","k":"derive","label":"由 Hs 算安装高度"},{"s":"c7-cavitation","t":"c7-suction-vacuum","k":"apply","label":"抗气蚀判据之一"},{"s":"c7-pump-head","t":"c7-head-example","k":"apply","label":"算例按表压求 H"},{"s":"c7-throttle","t":"c7-speed-control","k":"contrast","label":"增阻与变速之别"},{"s":"c7-shaft-power","t":"c7-power-curve","k":"apply","label":"曲线纵坐标为 N"},{"s":"c7-npsh","t":"c7-suction-vacuum","k":"contrast","label":"两种判据可互换"},{"s":"c7-specific-speed","t":"c7-class-principle","k":"apply","label":"按 ns 选泵型"},{"s":"c7-pipeline-curve","t":"c7-throttle","k":"apply","label":"关阀即改变 B"},{"s":"continuum","t":"c3-euler","k":"pre","label":"场描述前提"},{"s":"idealFluid","t":"c4-bernoulli","k":"pre","label":"无粘前提"},{"s":"visc","t":"c4-ns","k":"pre","label":"粘性进入方程"},{"s":"newtonLaw","t":"c4-stokes","k":"derive","label":"推广为张量"},{"s":"incomp","t":"c4-cont3d","k":"pre","label":"简化条件"},{"s":"massForce","t":"c4-eulereq","k":"derive","label":"体积力项"},{"s":"hydroEq","t":"c7-npsh","k":"pre","label":"压强基准"},{"s":"pvac","t":"c7-npsh","k":"pre","label":"真空度限值"},{"s":"c3-vavg","t":"c4-conttotal","k":"pre","label":"用于总流"},{"s":"c3-varied","t":"c4-bernoulli","k":"pre","label":"适用前提"},{"s":"c3-material-deriv","t":"c4-eulereq","k":"derive","label":"代入运动方程"},{"s":"c3-corr","t":"c4-kincorr","k":"derive","label":"总流修正"},{"s":"c4-bernoulli","t":"c5-darcy","k":"apply","label":"计入损失"},{"s":"c4-reynolds-num","t":"c5-reynolds","k":"apply","label":"判流态"},{"s":"c4-turbulent","t":"c5-turb-layer","k":"pre","label":"湍流结构"},{"s":"c4-ns","t":"c5-laminar-eq","k":"derive","label":"层流简化"},{"s":"c4-realtotal","t":"c7-pump-head","k":"pre","label":"扬程＝水头增量"},{"s":"c5-headloss","t":"c7-pipeline-curve","k":"apply","label":"管路阻力"},{"s":"c5-parallel","t":"c7-combination","k":"pre","label":"管路组合"},{"s":"c6-approx","t":"c5-nikuras","k":"apply","label":"模型实验"},{"s":"c6-re","t":"c5-reynolds","k":"contrast","label":"同名不同用途"}]};
+
+/* ---------- 基础配置 ---------- */
+const TYPES = {
+  chapter:   {label:'章',    color:'#24384f', r:26, pr:0},
+  section:   {label:'节',    color:'#54749b', r:15, pr:1},
+  law:       {label:'定律/方程', color:'#c0503a', r:11, pr:2},
+  example:   {label:'例题',  color:'#7b8798', r:9,  pr:3},
+  method:    {label:'方法/仪器', color:'#6b52a8', r:9.5,pr:4},
+  concept:   {label:'概念',  color:'#2f6fb3', r:9,  pr:5},
+  phenomenon:{label:'现象/实验', color:'#cf8a1f', r:9.5,pr:6},
+  experiment:{label:'实验',  color:'#c98a1f', r:9.5,pr:6},
+  quantity:  {label:'物理量',color:'#2e8b6b', r:8,  pr:7}
+};
+const KINDS = {
+  part:    {label:'归属', color:'#c6d2e0', w:1.2, dash:null,     arrow:false, on:true},
+  pre:     {label:'先修', color:'#4a90d9', w:1.7, dash:null,     arrow:true,  on:true},
+  derive:  {label:'推导', color:'#8a6ac0', w:1.7, dash:null,     arrow:true,  on:true},
+  apply:   {label:'应用', color:'#3f9b76', w:1.6, dash:[6,4],    arrow:true,  on:true},
+  contrast:{label:'辨析', color:'#d9a03c', w:1.5, dash:[3,4],    arrow:false, on:true}
+};
+const SHORT = {
+  'ch1':'第1章 绪论','ch2':'第2章 流体静力学','ch3':'第3章 流体运动学','ch4':'第4章 流体动力学',
+  'ch5':'第5章 圆管流动与阻力损失','ch6':'第6章 相似理论与量纲分析','ch7':'第7章 流体输送机械',
+  'sec1-1':'§1.1 流体运动','sec1-2':'§1.2 发展简史','sec1-3':'§1.3 研究方法',
+  'sec1-4':'§1.4 连续介质','sec1-5':'§1.5 物理性质','sec1-6':'§1.6 粘性','sec1-7':'§1.7 作用力',
+  'sec2-1':'§2.1 静压强','sec2-2':'§2.2 平衡方程','sec2-3':'§2.3 基本方程',
+  'sec2-4':'§2.4 压强测量','sec2-5':'§2.5 总压力',
+  'sec3-1':'§3.1 描述方法','sec3-2':'§3.2 基本概念','sec3-3':'§3.3 质点导数','sec3-4':'§3.4 变形与旋转',
+  'sec4-1':'§4.1 连续性方程','sec4-2':'§4.2 伯努利方程','sec4-3':'§4.3 动量定理',
+  'sec4-4':'§4.4 层流与湍流','sec4-5':'§4.5 N-S方程',
+  'sec5-1':'§5.1 能量损失','sec5-2':'§5.2 层流流动','sec5-3':'§5.3 湍流流动',
+  'sec5-4':'§5.4 沿程阻力','sec5-5':'§5.5 局部阻力','sec5-6':'§5.6 管路计算','sec5-7':'§5.7 孔口出流',
+  'sec6-1':'§6.1 量纲分析','sec6-2':'§6.2 相似理论',
+  'sec7-1':'§7.1 类型','sec7-2':'§7.2 离心泵','sec7-3':'§7.3 特性曲线',
+  'sec7-4':'§7.4 扬程与安装','sec7-5':'§7.5 调节与组合',
+  'fluid':'流体与易流动性','limit':'连续介质假设的界限','element':'质元/体元/面元',
+  'newtonian':'牛顿/非牛顿流体','massForce':'质量力（长程力）','surfForce':'表面力（短程力）',
+  'continuum':'连续介质假设','hydroEq':'静力学基本方程','energy':'物理意义：势能','head':'几何意义：水头',
+  'pgauge':'计示压强（表压）','pabs':'绝对压强','pvac':'真空度','pcenter':'压力中心',
+  'procedure':'曲面计算程序','ex21':'例：同心缝隙','ex33':'例：正方形闸门','pprop':'静压强两特性',
+  'planeforce':'平面总压力','curvedforce':'曲面总压力','newtonLaw':'牛顿内摩擦定律','plateExp':'牛顿平板实验',
+  'gasEq':'完全气体状态方程','incomp':'不可压缩流体','kappa':'压缩性 κ','alphaV':'膨胀性 α_V',
+  'tempVisc':'温度与粘度','relden':'相对密度 d','specvol':'比体积 v','unitMass':'单位质量力 f',
+  'isobar':'等压面','potential':'质量力势函数','pformula':'静压强公式','pdist':'静压强分布图',
+  'manometer':'液柱式测压计','punit':'压强单位','rectplane':'矩形平面总压力','pbody':'压力体'
+};
+
+/* ---------- 数据整理 ---------- */
+const nodes = DATA.nodes.map(n=>Object.assign({},n));
+const byId = new Map(nodes.map(n=>[n.id,n]));
+for(const n of nodes){
+  if(n.type==='chapter') n.chap=n.id;
+  else if(n.type==='section') n.chap=n.chap;
+  else n.chap = byId.get(n.sec).chap;
+  n.r = TYPES[n.type].r;
+}
+const edges = DATA.edges.map(e=>({s:e.s,t:e.t,k:e.k,label:e.label}));
+for(const n of nodes){
+  if(n.type==='section') edges.push({s:n.id,t:n.chap,k:'part',label:''});
+  else if(n.type!=='chapter') edges.push({s:n.id,t:n.sec,k:'part',label:''});
+}
+const adj = new Map(nodes.map(n=>[n.id,[]]));
+for(const e of edges){
+  if(!byId.has(e.s)||!byId.has(e.t)) continue;
+  adj.get(e.s).push({id:e.t,k:e.k,dir:'out',label:e.label});
+  adj.get(e.t).push({id:e.s,k:e.k,dir:'in',label:e.label});
+}
+const chapters = nodes.filter(n=>n.type==='chapter').map(n=>n.id);
+
+/* ---------- 状态 ---------- */
+const state = {
+  sel:null, hover:null, q:'', chapOn:new Set(chapters),
+  kindOn:Object.fromEntries(Object.keys(KINDS).map(k=>[k,KINDS[k].on])),
+  scale:1, tx:0, ty:0, dpr:Math.min(window.devicePixelRatio||1,2),
+  visible:new Set(nodes.map(n=>n.id)), matches:new Set(), focus:null
+};
+
+/* ---------- 确定性随机 ---------- */
+let seed = 20261202;
+const rnd = ()=>{ seed = (seed*1664525+1013904223)%4294967296; return seed/4294967296; };
+
+/* ---------- 初始布局：每章一格，网格排布 ---------- */
+const GRID_COLS = 4, CELL_W = 800, CELL_H = 720;
+(function initPos(){
+  const cols = Math.min(chapters.length, GRID_COLS);
+  chapters.forEach((cid,ci)=>{
+    const ch = byId.get(cid);
+    const col = ci % GRID_COLS, row = Math.floor(ci/GRID_COLS);
+    ch.x = (col-(cols-1)/2)*CELL_W; ch.y = row*CELL_H; ch.vx=0; ch.vy=0;
+    for(const n of nodes){
+      if(n.chap!==cid || n===ch) continue;
+      const a = rnd()*Math.PI*2, rad = 40 + rnd()*190;
+      n.x = ch.x + Math.cos(a)*rad;
+      n.y = ch.y + Math.sin(a)*rad;
+      n.vx=0; n.vy=0;
+    }
+  });
+})();
+
+/* ---------- 力导向布局 ---------- */
+(function simulate(){
+  const ITER = 720, C = 1500;
+  const rest = {part:62, pre:112, derive:112, apply:132, contrast:126};
+  const ks   = {part:0.14, pre:0.05, derive:0.05, apply:0.04, contrast:0.04};
+  for(let it=0; it<ITER; it++){
+    const t = 1 - it/ITER;
+    for(let i=0;i<nodes.length;i++){
+      const a = nodes[i];
+      for(let j=i+1;j<nodes.length;j++){
+        const b = nodes[j];
+        let dx=b.x-a.x, dy=b.y-a.y;
+        let d2 = dx*dx+dy*dy; if(d2<100) d2=100;
+        const d = Math.sqrt(d2);
+        const f = C*(1+(a.r+b.r)/50) / d2 * 11 * t;
+        const ux=dx/d, uy=dy/d;
+        a.vx -= ux*f; a.vy -= uy*f;
+        b.vx += ux*f; b.vy += uy*f;
+      }
+    }
+    for(const e of edges){
+      const a=byId.get(e.s), b=byId.get(e.t); if(!a||!b) continue;
+      let dx=b.x-a.x, dy=b.y-a.y;
+      let d=Math.hypot(dx,dy)||1;
+      // 跨章关系弱化，避免把两个团拉扁
+      const cross = a.chap !== b.chap;
+      const f = (d - rest[e.k]*(cross?1.9:1)) * ks[e.k]*(cross?0.32:1) * t;
+      const ux=dx/d, uy=dy/d;
+      a.vx += ux*f; a.vy += uy*f;
+      b.vx -= ux*f; b.vy -= uy*f;
+    }
+    // 章锚点固定在网格上（不参与互斥），成员向本团中心收拢
+    for(const n of nodes){
+      if(n.type==='chapter') continue;
+      const ch = byId.get(n.chap);
+      const g = n.type==='section' ? 0.012 : 0.0055;
+      n.vx += (ch.x-n.x)*g;
+      n.vy += (ch.y-n.y)*g;
+      const sp = Math.hypot(n.vx,n.vy);
+      if(sp>12){ n.vx*=12/sp; n.vy*=12/sp; }
+      n.x += n.vx; n.y += n.vy;
+      n.vx*=0.80; n.vy*=0.80;
+    }
+    for(const n of nodes) if(n.type==='chapter'){ n.vx=0; n.vy=0; }
+  }
+  // 防重叠
+  for(let pass=0; pass<70; pass++){
+    for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){
+      const a=nodes[i], b=nodes[j];
+      if(a.chap!==b.chap) continue;
+      let dx=b.x-a.x, dy=b.y-a.y, d=Math.hypot(dx,dy)||0.01;
+      const min = a.r+b.r+26;
+      if(d<min){
+        const push=(min-d)/2, ux=dx/d, uy=dy/d;
+        a.x-=ux*push; a.y-=uy*push; b.x+=ux*push; b.y+=uy*push;
+      }
+    }
+  }
+  // 标签朝外的方向
+  for(const n of nodes){
+    const ch = byId.get(n.chap);
+    const dx = n.x-ch.x, dy = n.y-ch.y, d = Math.hypot(dx,dy);
+    n.ux = d>1 ? dx/d : 0; n.uy = d>1 ? dy/d : 0;
+  }
+  // 章标题移到本团上方，作为面板标题
+  for(const n of nodes){ n.dx=n.x; n.dy=n.y; }
+  for(const ch of chapters.map(id=>byId.get(id))){
+    const mem = nodes.filter(n=>n.chap===ch.id && n!==ch);
+    if(!mem.length) continue;
+    const x0=Math.min(...mem.map(n=>n.x-n.r)), x1=Math.max(...mem.map(n=>n.x+n.r));
+    const y0=Math.min(...mem.map(n=>n.y-n.r));
+    ch.dx=(x0+x1)/2; ch.dy=y0-52;
+  }
+})();
+
+/* ---------- 画布与视图 ---------- */
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const stage = document.getElementById('stage'), tip = document.getElementById('tip');
+let W=0,H=0;
+function resize(){
+  const r = stage.getBoundingClientRect();
+  W = Math.max(320, r.width); H = Math.max(240, r.height);
+  cv.width = W*state.dpr; cv.height = H*state.dpr;
+  cv.style.width = W+'px'; cv.style.height = H+'px';
+}
+function fit(pad=56){
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const n of nodes){
+    const rr = n.type==='chapter' ? (SHORT[n.id]||n.name).length*9+18 : n.r;
+    x0=Math.min(x0,n.dx-rr); y0=Math.min(y0,n.dy-rr); x1=Math.max(x1,n.dx+rr); y1=Math.max(y1,n.dy+rr);
+  }
+  const bw=Math.max(1,x1-x0), bh=Math.max(1,y1-y0);
+  const s = Math.min((W-pad*2)/bw, (H-pad*2)/bh, 1.35);
+  state.scale = Math.max(0.12, s);
+  state.tx = W/2 - (x0+x1)/2*state.scale;
+  state.ty = H/2 - (y0+y1)/2*state.scale;
+  draw();
+}
+const sx = n => n.dx*state.scale + state.tx;
+const sy = n => n.dy*state.scale + state.ty;
+
+function fitChapter(cid, pad=64){
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const n of nodes){
+    if(n.chap!==cid) continue;
+    const rr = n.type==='chapter' ? Math.max(64,(SHORT[n.id]||n.name).length*9) : n.r;
+    x0=Math.min(x0,n.dx-rr); y0=Math.min(y0,n.dy-rr); x1=Math.max(x1,n.dx+rr); y1=Math.max(y1,n.dy+rr);
+  }
+  const bw=Math.max(1,x1-x0), bh=Math.max(1,y1-y0);
+  const s = Math.min((W-pad*2)/bw, (H-pad*2)/bh, 1.5);
+  state.scale = Math.max(0.12, s);
+  state.tx = W/2 - (x0+x1)/2*state.scale;
+  state.ty = H/2 - (y0+y1)/2*state.scale;
+  draw();
+}
+function setFocus(cid, silent){
+  state.focus = cid || null;
+  state.chapOn = new Set(state.focus ? [state.focus] : chapters);
+  document.querySelectorAll('#chapChips .chip').forEach(b=>{
+    const on = (b.dataset.cid==='all' && !state.focus) || b.dataset.cid===state.focus;
+    b.classList.toggle('on', on);
+  });
+  if(silent) return;
+  if(state.focus) fitChapter(state.focus); else fit(56);
+}
+
+/* ---------- 绘制 ---------- */
+let placedRects = [];
+function isVisible(n){ return state.chapOn.has(n.chap) && state.visible.has(n.id); }
+function edgeVisible(e){ return state.kindOn[e.k] && isVisible(byId.get(e.s)) && isVisible(byId.get(e.t)); }
+function highlightSet(){
+  const id = state.sel || state.hover;
+  if(!id) return null;
+  const s = new Set([id]);
+  for(const a of adj.get(id)||[]) s.add(a.id);
+  return s;
+}
+function draw(){
+  ctx.setTransform(state.dpr,0,0,state.dpr,0,0);
+  ctx.clearRect(0,0,W,H);
+  const hi = highlightSet();
+  const dimAll = state.q.length>0;
+
+  // 总览：每章一块浅色面板，7 个团一眼可辨
+  if(!state.focus){
+    for(const cid of chapters){
+      const ch = byId.get(cid); if(!ch || !isVisible(ch)) continue;
+      const mem = nodes.filter(n=>n.chap===cid && n!==ch);
+      if(!mem.length) continue;
+      let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+      for(const n of mem){
+        const x=sx(n), y=sy(n), r=Math.max(7, n.r*state.scale+3);
+        x0=Math.min(x0,x-r); y0=Math.min(y0,y-r); x1=Math.max(x1,x+r); y1=Math.max(y1,y+r);
+      }
+      const cx=sx(ch), cy=sy(ch), half=Math.max(92,(SHORT[ch.id]||ch.name).length*9);
+      x0=Math.min(x0,cx-half); y0=Math.min(y0,cy-20); x1=Math.max(x1,cx+half); y1=Math.max(y1,cy+20);
+      x0-=14; y0-=14; x1+=14; y1+=14;
+      if(x1<-120||x0>W+120||y1<-120||y0>H+120) continue;
+      ctx.save();
+      ctx.beginPath();
+      if(ctx.roundRect) ctx.roundRect(x0,y0,x1-x0,y1-y0,20); else ctx.rect(x0,y0,x1-x0,y1-y0);
+      ctx.fillStyle='rgba(255,255,255,.66)'; ctx.fill();
+      ctx.strokeStyle='rgba(83,115,150,.18)'; ctx.lineWidth=1; ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // 边
+  for(const e of edges){
+    if(!edgeVisible(e)) continue;
+    const a=byId.get(e.s), b=byId.get(e.t);
+    const x1=sx(a), y1=sy(a), x2=sx(b), y2=sy(b);
+    if(Math.max(x1,x2)<-40||Math.min(x1,x2)>W+40||Math.max(y1,y2)<-40||Math.min(y1,y2)>H+40) continue;
+    const cfg = KINDS[e.k];
+    let alpha = 0.5 * (cfg.w>1.3?1:.8);
+    if(hi && !(hi.has(a.id)&&hi.has(b.id))) alpha = 0.05;
+    if(e.k==='part') alpha *= 0.75;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = cfg.color;
+    ctx.lineWidth = cfg.w * (e.k==='part'?1:Math.max(.85,Math.min(1.6,state.scale*1.2)));
+    if(cfg.dash) ctx.setLineDash(cfg.dash);
+    const rr = (a.type==='chapter'?34:a.r*state.scale+2), rr2 = (b.type==='chapter'?34:b.r*state.scale+4);
+    const ang = Math.atan2(y2-y1,x2-x1);
+    const ax = x1+Math.cos(ang)*rr, ay = y1+Math.sin(ang)*rr;
+    const bx = x2-Math.cos(ang)*rr2, by = y2-Math.sin(ang)*rr2;
+    ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by); ctx.stroke();
+    if(cfg.arrow){
+      const hs = 6.5*Math.max(.9,Math.min(1.5,state.scale));
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(bx,by);
+      ctx.lineTo(bx-Math.cos(ang-0.42)*hs, by-Math.sin(ang-0.42)*hs);
+      ctx.lineTo(bx-Math.cos(ang+0.42)*hs, by-Math.sin(ang+0.42)*hs);
+      ctx.closePath(); ctx.fillStyle = cfg.color; ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 节点
+  for(const n of nodes){
+    if(!isVisible(n)) continue;
+    const x=sx(n), y=sy(n), r=Math.max(3.2, n.r*state.scale);
+    if(x<-r-90||x>W+r+90||y<-r-40||y>H+r+40) continue;
+    if(n.type==='chapter'){
+      const txt = SHORT[n.id]||n.name;
+      const fs = 15*Math.max(.92, Math.min(1.2, state.scale));
+      ctx.save();
+      ctx.globalAlpha = 1;
+      ctx.font = '700 '+fs+'px "Microsoft YaHei","PingFang SC",system-ui,sans-serif';
+      const tw = ctx.measureText(txt).width;
+      const pw = tw+40, ph = fs+20;
+      ctx.beginPath();
+      const rr = ph/2, X=x-pw/2, Y=y-ph/2;
+      ctx.moveTo(X+rr,Y); ctx.lineTo(X+pw-rr,Y); ctx.arcTo(X+pw,Y,X+pw,Y+rr,rr);
+      ctx.lineTo(X+pw,Y+ph-rr); ctx.arcTo(X+pw,Y+ph,X+pw-rr,Y+ph,rr);
+      ctx.lineTo(X+rr,Y+ph); ctx.arcTo(X,Y+ph,X,Y+ph-rr,rr);
+      ctx.lineTo(X,Y+rr); ctx.arcTo(X,Y,X+rr,Y,rr); ctx.closePath();
+      ctx.fillStyle = '#22364b'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(txt, x, y+1);
+      ctx.restore();
+      continue;
+    }
+    const t = TYPES[n.type];
+    let alpha = 1;
+    if(hi && !hi.has(n.id)) alpha = 0.12;
+    if(dimAll && !state.matches.has(n.id)) alpha = Math.min(alpha, 0.16);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    // 光晕
+    if(n.id===state.sel){
+      ctx.beginPath(); ctx.arc(x,y,r+8,0,7); ctx.fillStyle = hexA(t.color,.18); ctx.fill();
+    }
+    // 主体
+    ctx.beginPath(); ctx.arc(x,y,r,0,7);
+    ctx.fillStyle = t.color; ctx.fill();
+    if(n.type==='chapter'||n.type==='section'){
+      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.stroke();
+    }
+    if(n.id===state.hover||n.id===state.sel){
+      ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+    }
+    if(state.matches.has(n.id) && dimAll){
+      ctx.beginPath(); ctx.arc(x,y,r+5,0,7); ctx.lineWidth=2; ctx.strokeStyle='#e8a33d'; ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 标签：沿“远离章节中心”方向优先，并避开其他节点
+  placedRects = [];
+  const circles = [];
+  for(const n of nodes){
+    if(!isVisible(n)) continue;
+    circles.push({n, x:sx(n), y:sy(n), r:Math.max(5, n.r*state.scale+4)});
+  }
+  const order = nodes.slice().sort((a,b)=>TYPES[a.type].pr-TYPES[b.type].pr);
+  ctx.textBaseline = 'middle';
+  for(const n of order){
+    if(!isVisible(n) || n.type==='chapter') continue;
+    const x=sx(n), y=sy(n), r=Math.max(3.2,n.r*state.scale);
+    if(x<-170||x>W+170||y<-40||y>H+40) continue;
+    const narrow = W < 760;
+  const isKey = n.type==='chapter' || (n.type==='section' && !(narrow && !state.focus));
+    const forced = (n.id===state.sel||n.id===state.hover||(dimAll&&state.matches.has(n.id)));
+    if(!state.focus && !isKey && !forced) continue;
+    let alpha = 1;
+    if(hi && !hi.has(n.id)) alpha = .16;
+    if(dimAll && !state.matches.has(n.id)) alpha = .2;
+    const txt = SHORT[n.id] || n.name;
+    const fs = n.type==='chapter'?15:(n.type==='section'?12.2:11.6);
+    ctx.font = (n.type==='chapter'?'700 ':'') + fs + 'px "Microsoft YaHei","PingFang SC",system-ui,sans-serif';
+    const tw = ctx.measureText(txt).width;
+    const ux = n.ux||0, uy = n.uy||0;
+    const cands = [
+      {lx:x+r+7, ly:y,      al:'left',   d:ux},
+      {lx:x-r-7, ly:y,      al:'right',  d:-ux},
+      {lx:x,     ly:y+r+12, al:'center', d:uy},
+      {lx:x,     ly:y-r-12, al:'center', d:-uy},
+      {lx:x+r+8, ly:y-r-10, al:'left',   d:ux-uy*0.6},
+      {lx:x+r+8, ly:y+r+10, al:'left',   d:ux+uy*0.6},
+      {lx:x-r-8, ly:y-r-10, al:'right',  d:-ux-uy*0.6},
+      {lx:x-r-8, ly:y+r+10, al:'right',  d:-ux+uy*0.6}
+    ].sort((p,q)=>q.d-p.d);
+    let box=null, best=null, bestHits=99;
+    for(const c of cands){
+      const bx = c.al==='left'?c.lx:(c.al==='right'?c.lx-tw:c.lx-tw/2);
+      const rect = {x:bx-4,y:c.ly-8.5,w:tw+8,h:17};
+      if(rect.x<-6||rect.x+rect.w>W+6||rect.y<0||rect.y+rect.h>H) continue;
+      let hits = 0;
+      if(placedRects.some(p=>!(rect.x+rect.w<p.x||rect.x>p.x+p.w||rect.y+rect.h<p.y||rect.y>p.y+p.h))) hits += 3;
+      for(const cc of circles){
+        if(cc.n===n) continue;
+        const nx = Math.max(rect.x, Math.min(cc.x, rect.x+rect.w));
+        const ny = Math.max(rect.y, Math.min(cc.y, rect.y+rect.h));
+        const dx=nx-cc.x, dy=ny-cc.y;
+        if(dx*dx+dy*dy < cc.r*cc.r) hits++;
+      }
+      if(hits===0){ box={rect,lx:c.lx,ly:c.ly,al:c.al}; break; }
+      if(hits<bestHits){ bestHits=hits; best={rect,lx:c.lx,ly:c.ly,al:c.al}; }
+    }
+    if(!box) box = (forced||isKey) ? best : null;
+    if(!box) continue;
+    if(box.rect) placedRects.push(box.rect);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.textAlign = box.al;
+    ctx.lineJoin='round'; ctx.lineWidth=3.4; ctx.strokeStyle='rgba(246,249,253,.95)';
+    ctx.strokeText(txt, box.lx, box.ly);
+    ctx.fillStyle = n.type==='chapter'?'#16283d':(n.type==='section'?'#2f465f':'#33475e');
+    ctx.fillText(txt, box.lx, box.ly);
+    ctx.restore();
+  }
+}
+
+function hexA(hex,a){
+  const v = parseInt(hex.slice(1),16);
+  return `rgba(${(v>>16)&255},${(v>>8)&255},${v&255},${a})`;
+}
+
+/* ---------- 交互 ---------- */
+let dragging=false, moved=false, dragStart={x:0,y:0}, viewStart={tx:0,ty:0};
+function nodeAt(px,py){
+  let best=null, bestD=1e9;
+  for(const n of nodes){
+    if(!isVisible(n)) continue;
+    const d = Math.hypot(px-sx(n), py-sy(n));
+    if(d < Math.max(9, n.r*state.scale+4) && d<bestD){ best=n; bestD=d; }
+  }
+  return best;
+}
+const ptrs = new Map();
+let pinch = null;
+function cvRect(){ return cv.getBoundingClientRect(); }
+cv.style.touchAction = 'none';
+cv.addEventListener('pointerdown', e=>{
+  try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+  ptrs.set(e.pointerId, {x:e.clientX,y:e.clientY});
+  if(ptrs.size===1){
+    dragging=true; moved=false;
+    dragStart={x:e.clientX,y:e.clientY}; viewStart={tx:state.tx,ty:state.ty};
+    cv.classList.add('dragging');
+  } else if(ptrs.size===2){
+    const [a,b]=[...ptrs.values()];
+    pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1};
+    moved=true;
+  }
+});
+cv.addEventListener('pointermove', e=>{
+  if(ptrs.has(e.pointerId)) ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  const rect = cvRect();
+  if(ptrs.size>=2 && pinch){
+    const [a,b]=[...ptrs.values()];
+    const d=Math.hypot(a.x-b.x,a.y-b.y)||1;
+    const mx=(a.x+b.x)/2-rect.left, my=(a.y+b.y)/2-rect.top;
+    const ns = Math.max(0.15, Math.min(3.2, state.scale*(d/pinch.d)));
+    const real = ns/state.scale;
+    state.tx = mx-(mx-state.tx)*real;
+    state.ty = my-(my-state.ty)*real;
+    state.scale = ns; pinch.d = d;
+    draw(); return;
+  }
+  if(dragging){
+    const dx=e.clientX-dragStart.x, dy=e.clientY-dragStart.y;
+    if(Math.abs(dx)+Math.abs(dy)>4) moved=true;
+    state.tx = viewStart.tx+dx; state.ty = viewStart.ty+dy;
+    draw(); return;
+  }
+  if(e.pointerType!=='mouse') return;
+  const px = e.clientX-rect.left, py = e.clientY-rect.top;
+  if(px<0||py<0||px>W||py>H){ tip.style.opacity=0; if(state.hover){state.hover=null; draw();} return; }
+  const n = nodeAt(px,py);
+  if(n!==state.hover){ state.hover = n; draw(); }
+  if(n){
+    const t=TYPES[n.type];
+    tip.innerHTML = `<div class="k">${t.label}${n.chap&&n.type!=='chapter'?' · '+byId.get(n.chap).name:''}</div><b>${n.name}</b>`;
+    tip.style.left = px+'px'; tip.style.top = py+'px'; tip.style.opacity=1;
+    cv.style.cursor='pointer';
+  } else {
+    tip.style.opacity=0; cv.style.cursor=dragging?'grabbing':'grab';
+  }
+});
+function endPointer(e){
+  if(!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  if(ptrs.size<2) pinch = null;
+  if(ptrs.size===0){
+    if(dragging){
+      dragging=false; cv.classList.remove('dragging');
+      if(!moved){
+        const rect=cvRect();
+        const n = nodeAt(e.clientX-rect.left, e.clientY-rect.top);
+        select(n?n.id:null);
+      }
+    }
+    moved=false;
+  }
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('pointerleave', ()=>{ tip.style.opacity=0; if(state.hover){state.hover=null; draw();} });
+
+cv.addEventListener('wheel', e=>{
+  e.preventDefault();
+  const rect = cv.getBoundingClientRect();
+  const px=e.clientX-rect.left, py=e.clientY-rect.top;
+  const k = Math.exp(-e.deltaY*0.0016);
+  const ns = Math.max(0.15, Math.min(3.2, state.scale*k));
+  const real = ns/state.scale;
+  state.tx = px - (px-state.tx)*real;
+  state.ty = py - (py-state.ty)*real;
+  state.scale = ns;
+  draw();
+},{passive:false});
+
+window.addEventListener('keydown', e=>{
+  if(e.key==='Escape'){ select(null); }
+  if(e.key==='/' && document.activeElement!==document.getElementById('q')){
+    e.preventDefault(); document.getElementById('q').focus();
+  }
+});
+
+/* ---------- 选择与详情 ---------- */
+function select(id){
+  if(id){
+    const n0 = byId.get(id);
+    const cid = n0.type==='chapter' ? n0.id : n0.chap;
+    if(cid && state.focus!==cid){
+      state.focus = cid;
+      state.chapOn = new Set([cid]);
+      document.querySelectorAll('#chapChips .chip').forEach(b=>b.classList.toggle('on', b.dataset.cid===cid));
+      fitChapter(cid);
+    }
+  }
+  state.sel = id;
+  document.querySelectorAll('.leaf').forEach(el=>el.classList.toggle('active', el.dataset.id===id));
+  const dEl = document.getElementById('detail');
+  dEl.classList.toggle('open', !!id);
+  document.querySelector('aside').classList.remove('open');
+  if(!id){ renderIntro(); draw(); return; }
+  const n = byId.get(id);
+  renderDetail(n);
+  focusNode(n);
+  draw();
+}
+function focusNode(n){
+  const px=sx(n), py=sy(n);
+  if(px>W*0.2 && px<W*0.8 && py>H*0.18 && py<H*0.82) return;
+  const targetS = Math.max(0.85, Math.min(1.35, state.scale));
+  const cx = W/2, cy = H/2;
+  const animate = (from,to,ms)=>{
+    const t0 = performance.now();
+    const step = now=>{
+      const k = Math.min(1,(now-t0)/ms), e = 1-Math.pow(1-k,3);
+      state.tx = from.tx+(to.tx-from.tx)*e;
+      state.ty = from.ty+(to.ty-from.ty)*e;
+      state.scale = from.s+(to.s-from.s)*e;
+      draw();
+      if(k<1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  animate({tx:state.tx,ty:state.ty,s:state.scale},
+          {tx:cx-n.dx*targetS, ty:cy-n.dy*targetS, s:targetS}, 420);
+}
+
+function renderDetail(n){
+  const t = TYPES[n.type];
+  const el = document.getElementById('detail');
+  let path = '';
+  if(n.type==='chapter'){
+    path = `共 ${nodes.filter(x=>x.type==='section'&&x.chap===n.id).length} 节 · ${nodes.filter(x=>x.chap===n.id&&x.type!=='chapter'&&x.type!=='section').length} 个知识点`;
+  } else if(n.type==='section'){
+    path = byId.get(n.chap).name;
+  } else {
+    path = byId.get(n.chap).name + ' · ' + byId.get(n.sec).name;
+  }
+  let html = `<span class="d-badge" style="background:${t.color}">${t.label}</span>
+    <div class="d-title">${n.name}</div>
+    <div class="d-path">${path}</div>
+    <div class="d-desc">${n.desc||''}</div>`;
+  if(n.formula) html += `<div class="d-block"><h4>关键式子</h4><div class="formula">${n.formula}</div></div>`;
+  if(n.points&&n.points.length) html += `<div class="d-block"><h4>要点</h4><ul>${n.points.map(p=>`<li>${p}</li>`).join('')}</ul></div>`;
+  if(n.pitfall) html += `<div class="d-block"><h4>易错 · 难点</h4><div class="pitfall"><b>注意：</b>${n.pitfall}</div></div>`;
+  // 关系
+  const rels = (adj.get(n.id)||[]).filter(r=>r.k!=='part');
+  if(rels.length){
+    const groups = {};
+    for(const r of rels){ (groups[r.k]=groups[r.k]||[]).push(r); }
+    html += `<div class="d-block"><h4>关联</h4><div class="rels">`;
+    for(const k of ['pre','derive','apply','contrast']){
+      for(const r of groups[k]||[]){
+        const other = byId.get(r.id);
+        const arrow = r.dir==='out'?'→':'←';
+        html += `<span class="rel" data-id="${r.id}"><span class="rk">${KINDS[k].label}${arrow}</span>${other.name}</span>`;
+      }
+    }
+    html += `</div></div>`;
+  }
+  el.innerHTML = html;
+  el.querySelectorAll('.rel').forEach(x=>x.onclick=()=>select(x.dataset.id));
+  el.scrollTop = 0;
+}
+
+function renderIntro(){
+  const el = document.getElementById('detail');
+  const nc = nodes.filter(n=>n.type==='chapter').length;
+  const ns = nodes.filter(n=>n.type==='section').length;
+  const nk = nodes.filter(n=>!['chapter','section'].includes(n.type)).length;
+  const ne = edges.filter(e=>e.k!=='part').length;
+  el.innerHTML = `
+    <div class="d-title" style="margin-top:2px">怎么用这张图</div>
+    <div class="stats"><div><b>${nc}</b>章</div><div><b>${ns}</b>节</div><div><b>${nk}</b>知识点</div><div><b>${ne}</b>关系</div></div>
+    <div class="hintbox">
+      · <b>点击</b>任意节点看定义、式子、易错点；<br>
+      · 顶部<b>搜索</b>可定位关键词，命中节点会亮起；<br>
+      · <b>关系</b>开关可只看“先修”或“推导”链；<br>
+      · 左侧<b>目录</b>按章—节—知识点逐层浏览；<br>
+      · 点<b>导出图片</b>可把当前视图存成 PNG 放进课件。
+    </div>
+    <div class="d-block"><h4>节点类型</h4>
+      ${Object.entries(TYPES).map(([k,t])=>`<div class="legend-row"><span class="sw" style="background:${t.color}"></span>${t.label}</div>`).join('')}
+    </div>
+    <div class="d-block"><h4>关系类型</h4>
+      ${Object.entries(KINDS).map(([k,c])=>`<div class="legend-row"><span class="sw" style="background:${c.color};border-radius:2px"></span>${c.label}</div>`).join('')}
+    </div>
+    <div class="d-block"><h4>说明</h4>
+      <div class="d-desc" style="font-size:12.5px;color:#5a6b80">由《${DATA.meta.source}》整理，覆盖全部 ${nc} 章 ${ns} 节；节点释义依据讲义原文，式子采用课程通用写法。点顶部章名可只看该章。</div>
+    </div>`;
+}
+
+/* ---------- 侧栏目录 ---------- */
+function buildTree(){
+  const tree = document.getElementById('tree');
+  let html_ = '';
+  for(const ch of nodes.filter(n=>n.type==='chapter')){
+    const secs = nodes.filter(n=>n.type==='section'&&n.chap===ch.id);
+    html_ += `<details open><summary><span class="arw">▶</span>${ch.name}</summary>`;
+    for(const s of secs){
+      html_ += `<div class="sec-row" data-id="${s.id}">${s.name}</div>`;
+      const kids = nodes.filter(n=>n.sec===s.id);
+      for(const k of kids){
+        html_ += `<div class="leaf" data-id="${k.id}"><span class="d" style="background:${TYPES[k.type].color}"></span>${k.name}</div>`;
+      }
+    }
+    html_ += `</details>`;
+  }
+  tree.innerHTML = html_;
+  tree.querySelectorAll('[data-id]').forEach(el=>{
+    el.onclick = ()=>{ select(el.dataset.id); };
+  });
+}
+
+/* ---------- 顶部筛选 ---------- */
+function buildTools(){
+  const cc = document.getElementById('chapChips');
+  cc.innerHTML = '';
+  const mk = (label, cid)=>{
+    const b = document.createElement('span');
+    b.className='chip'; b.dataset.cid = cid || 'all';
+    b.innerHTML = cid ? label : `<span class="sw" style="background:#22364b"></span>全部`;
+    b.onclick = ()=>{ select(null); setFocus(cid); };
+    cc.appendChild(b);
+  };
+  mk('全部', null);
+  for(const ch of nodes.filter(n=>n.type==='chapter')){
+    const m = ch.name.match(/^第(\d+)章\s*(.*)$/);
+    mk(m ? (m[1] + ' ' + (m[2] || '').slice(0, 4)) : ch.name.slice(0, 6), ch.id);
+  }
+  const kc = document.getElementById('kindChips');
+  for(const [k,cfg] of Object.entries(KINDS)){
+    const b = document.createElement('span');
+    b.className='chip'; b.dataset.k=k;
+    b.innerHTML = `<span class="sw" style="background:${cfg.color};border-radius:2px"></span>${cfg.label}`;
+    b.onclick = ()=>{
+      state.kindOn[k] = !state.kindOn[k];
+      b.classList.toggle('off', !state.kindOn[k]);
+      draw();
+    };
+    kc.appendChild(b);
+  }
+}
+
+/* ---------- 搜索 ---------- */
+const qEl = document.getElementById('q'), qcnt = document.getElementById('qcnt');
+qEl.addEventListener('input', ()=>{
+  const q = qEl.value.trim();
+  state.q = q;
+  state.matches = new Set();
+  if(q){
+    const lq = q.toLowerCase();
+    for(const n of nodes){
+      const hay = (n.name+' '+(n.desc||'')+' '+(n.points||[]).join(' ')+' '+(n.formula||'')+' '+(n.pitfall||'')).toLowerCase();
+      if(hay.includes(lq)) state.matches.add(n.id);
+    }
+    qcnt.textContent = `${state.matches.size}`;
+  } else qcnt.textContent='';
+  // 侧栏过滤（节内有命中则保留该节）
+  document.querySelectorAll('.leaf,.sec-row').forEach(el=>{
+    if(!q){ el.style.display=''; return; }
+    el.style.display = state.matches.has(el.dataset.id)?'':'none';
+  });
+  if(q){
+    document.querySelectorAll('.sec-row').forEach(sr=>{
+      if(sr.style.display==='none'){
+        const sec = sr.dataset.id;
+        for(const id of state.matches){ const m = byId.get(id); if(m.sec===sec){ sr.style.display=''; break; } }
+      }
+    });
+  }
+  draw();
+});
+qEl.addEventListener('keydown', e=>{
+  if(e.key==='Enter' && state.matches.size){
+    select([...state.matches][0]);
+  }
+});
+
+/* ---------- 按钮 ---------- */
+document.getElementById('btnReset').onclick = ()=>{ select(null); setFocus(null); };
+document.getElementById('btnPng').onclick = ()=>{
+  const out = document.createElement('canvas');
+  out.width = cv.width; out.height = cv.height;
+  const c = out.getContext('2d');
+  c.fillStyle = '#f4f7fb'; c.fillRect(0,0,out.width,out.height);
+  c.drawImage(cv,0,0);
+  const a = document.createElement('a');
+  a.href = out.toDataURL('image/png');
+  a.download = '流体力学知识图谱.png';
+  a.click();
+};
+window.addEventListener('resize', ()=>{ resize(); if(state.focus) fitChapter(state.focus, W<760?40:70); else fit(W<760?40:70); });
+
+/* ---------- 移动端底部条 ---------- */
+const mbar = document.createElement('div');
+mbar.id='mbar';
+mbar.innerHTML = '<button data-a="tree">目录</button><button data-a="help">图例说明</button><button data-a="close">关闭</button>';
+document.body.appendChild(mbar);
+mbar.addEventListener('click', ev=>{
+  const a = ev.target && ev.target.dataset ? ev.target.dataset.a : null; if(!a) return;
+  if(a==='tree') document.querySelector('aside').classList.toggle('open');
+  if(a==='help'){ select(null); document.getElementById('detail').classList.add('open'); }
+  if(a==='close') select(null);
+});
+
+/* ---------- 启动 ---------- */
+document.getElementById('sub').textContent = DATA.meta.subtitle + ' · ' + DATA.meta.source;
+resize(); buildTree(); buildTools(); renderIntro();
+if(W < 760){ setFocus('ch1', true); fitChapter('ch1', 64); }
+else { setFocus(null, true); fit(56); }
+</script>
+</body>
+</html>
